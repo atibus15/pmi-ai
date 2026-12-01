@@ -1,0 +1,43 @@
+ISSUE_ID: KB-3107
+TITLE: Media player storage capacity exhausted (E-3107)
+CATEGORY: storage
+PRODUCT: PMX-400 Media Player
+ERROR_CODE: E-3107
+SYMPTOMS:
+- New content fails to download; the player keeps showing old playlists.
+- Disk usage above 95 percent in device telemetry.
+- Logs contain "Storage capacity exhausted (E-3107)".
+POSSIBLE_CAUSES:
+- Content cache retention set too long, keeping expired campaigns.
+- Log files not rotated after a firmware update.
+RESOLUTION:
+1. In the CMS, open the device page and run "Clear expired content" from the maintenance menu.
+2. Reduce the content cache retention to 14 days in the player profile.
+3. Confirm log rotation is enabled (Settings > Logging > Rotate daily, keep 7).
+4. If disk usage remains above 90 percent, schedule a storage health check; replace the SSD if SMART errors are reported.
+VERIFICATION:
+- Disk usage falls below 80 percent.
+- The latest playlist downloads successfully within 15 minutes.
+LAST_UPDATED: 2026-09-30
+
+---
+
+ISSUE_ID: KB-5002
+TITLE: Content synchronisation failure (E-5002)
+CATEGORY: software
+PRODUCT: PMX-400 Media Player
+ERROR_CODE: E-5002
+SYMPTOMS:
+- Player displays a playlist that differs from the one scheduled in the CMS.
+- Logs show "Content synchronisation failure (E-5002)" every sync interval.
+POSSIBLE_CAUSES:
+- Content package checksum mismatch caused by an interrupted download.
+- Player time zone differs from the site time zone, so schedules do not match.
+RESOLUTION:
+1. Verify that the player time zone matches the site time zone in the CMS.
+2. Trigger "Force full resync" from the CMS device page.
+3. If the checksum error persists, republish the affected content package from the CMS content library.
+VERIFICATION:
+- The CMS shows the player's active playlist matches the schedule.
+- No E-5002 entries for two consecutive sync intervals.
+LAST_UPDATED: 2026-06-18

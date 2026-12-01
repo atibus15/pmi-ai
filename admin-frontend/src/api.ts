@@ -1,0 +1,107 @@
+/** Thin API client. The admin dashboard authenticates with a short-lived bearer token (local login). */
+
+const TOKEN_KEY = "pmij-admin-token";
+
+export class ApiError extends Error {
+  constructor(message: string, public status: number, public details?: unknown) {
+    super(message);
+  }
+}
+
+export const auth = {
+  get token(): string | null {
+    return sessionStorage.getItem(TOKEN_KEY);
+  },
+  set(token: string | null) {
+    if (token) sessionStorage.setItem(TOKEN_KEY, token);
+    else sessionStorage.removeItem(TOKEN_KEY);
+  },
+};
+
+function headers(json = true): Record<string, string> {
+  const h: Record<string, string> = {};
+  if (json) h["Content-Type"] = "application/json";
+  if (auth.token) h.Authorization = `Bearer ${auth.token}`;
+  return h;
+}
+
+export async function api<T = any>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const { json, ...rest } = init;
+  const isForm = rest.body instanceof FormData;
+  const resp = await fetch(path, {
+    ...rest,
+    body: json !== undefined ? JSON.stringify(json) : rest.body,
+    headers: { ...headers(!isForm), ...(rest.headers as Record<string, string> | undefined) },
+  });
+  if (resp.status === 401) {
+    auth.set(null);
+    window.dispatchEvent(new Event("pmij:logout"));
+  }
+  if (resp.status === 204) return undefined as T;
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    const detail = data?.error?.details ? ` ${JSON.stringify(data.error.details)}` : "";
+    throw new ApiError((data?.error?.message || `HTTP ${resp.status}`) + detail, resp.status, data?.error?.details);
+  }
+  return data as T;
+}
+
+export async function download(url: string, filename: string): Promise<void> {
+  const resp = await fetch(url, { headers: headers(false) });
+  if (!resp.ok) throw new ApiError(`Download failed (HTTP ${resp.status})`, resp.status);
+  const blob = await resp.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+export interface StreamHandlers {
+  onEvent: (event: string, data: any) => void;
+  signal?: AbortSignal;
+}
+
+/** POST + Server-Sent Events over fetch (EventSource cannot send a body or auth header). */
+export async function streamChat(body: unknown, { onEvent, signal }: StreamHandlers): Promise<void> {
+  const resp = await fetch("/api/v1/chat/stream", { method: "POST", headers: headers(), body: JSON.stringify(body), signal });
+  if (!resp.ok || !resp.body) {
+    const data = await resp.json().catch(() => ({}));
+    throw new ApiError(data?.error?.message || `HTTP ${resp.status}`, resp.status);
+  }
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      const ev = /^event: (.+)$/m.exec(block)?.[1];
+      const raw = /^data: (.+)$/m.exec(block)?.[1];
+      if (ev && raw) {
+        try {
+          onEvent(ev, JSON.parse(raw));
+        } catch {
+          /* ignore malformed event */
+        }
+      }
+    }
+  }
+}
+
+/** Random request id. crypto.randomUUID() only exists in secure contexts (HTTPS/localhost);
+ *  getRandomValues() works on plain-HTTP intranet hosts too. */
+export function newRequestId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export const fmt = {
+  date: (v?: string | null) => (v ? new Date(v).toLocaleString() : "—"),
+  num: (v?: number | null, digits = 0) => (v === null || v === undefined ? "—" : v.toLocaleString(undefined, { maximumFractionDigits: digits })),
+  bytes: (n: number) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`),
+};

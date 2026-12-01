@@ -1,0 +1,32 @@
+# PMIJ Field Operations Handbook
+
+This free-form document describes general operating practices. It does not use the structured
+issue format and demonstrates free-form ingestion.
+
+## Escalation levels
+
+Level 1 support handles remote checks: confirming device state in the CMS, reviewing logs and
+running documented remote procedures. Level 2 support coordinates on-site visits for hardware
+checks, cable reseating and part replacement. Level 3 is the vendor engineering team and is
+engaged only through a hardware RMA or a confirmed software defect.
+
+Escalate to Level 2 when a documented remote procedure has been completed twice without
+resolving the fault, or when a device has been offline for more than 4 hours.
+
+## Maintenance windows
+
+Planned maintenance is performed between 01:00 and 05:00 site local time. Firmware campaigns
+are rolled out to at most 10 percent of devices per site per night. Devices in maintenance mode
+are excluded from SLA availability calculations only when the maintenance was scheduled in the CMS
+at least 24 hours in advance.
+
+## SLA definitions
+
+The standard availability target is 99.0 percent per device per calendar month. Critical sites
+(Harbor Operations Center) have a 99.5 percent target. Availability is measured from heartbeat
+data: a device is considered down when no heartbeat has been received for 5 minutes.
+
+## Safety
+
+Never open a powered enclosure. Field staff must follow lock-out procedures before replacing
+power supplies. Remote staff must not instruct on-site personnel to bypass safety interlocks.

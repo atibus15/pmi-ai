@@ -1,0 +1,16 @@
+{
+  "name": "pmij-chat-widget",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Framework-independent PMIJ AI chat widget (Web Component, Shadow DOM)",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0"
+  }
+}

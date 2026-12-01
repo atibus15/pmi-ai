@@ -1,0 +1,206 @@
+# CMS endpoint and response-field mapping.
+#
+# The real Rails CMS API specification is not yet available. Every endpoint path, query parameter
+# name and response field used by the MCP tools is declared here, so adapting to the real API is a
+# configuration change. An administrator can override this file from the admin dashboard
+# (CMS connection page); overrides are validated and the host allowlist below cannot be extended
+# from the dashboard (see CMS_ALLOWED_HOSTS).
+#
+# Field paths use dot notation into the CMS JSON ("site.id"). Query parameter maps are
+# canonical_name: cms_name.
+
+connection:
+  name: mock-cms
+  base_url: http://mock-cms:8090
+  is_mock: true
+  auth:
+    type: api_key          # none | api_key | bearer | basic
+    header: X-API-Key
+    secret_env: CMS_API_KEY   # env var on the MCP server holding the credential (must start with CMS_)
+  timeout_seconds: 15
+  max_retries: 2
+  page_size: 100
+  max_pages: 20
+  allowed_hosts: [mock-cms]
+
+pagination:
+  page_param: page
+  per_page_param: per_page
+  total_pages_path: meta.total_pages
+
+endpoints:
+  list_devices:
+    path: /api/v1/devices
+    items_path: data
+    entity: device
+    paginated: true
+    query: {site_id: site_id, site_ids: site_ids, status: state, type: kind, search: q}
+  get_device:
+    path: /api/v1/devices/{device_id}
+    items_path: data
+    entity: device
+  get_device_status:
+    path: /api/v1/devices/{device_id}/status
+    items_path: data
+    entity: device_status
+  get_device_logs:
+    path: /api/v1/devices/{device_id}/logs
+    items_path: data
+    entity: log
+    query: {hours: hours, level: level, limit: limit}
+  get_device_metrics:
+    path: /api/v1/devices/{device_id}/metrics
+    items_path: data
+    entity: metric_point
+    query: {hours: hours}
+  get_offline_devices:
+    path: /api/v1/devices/offline
+    items_path: data
+    entity: device
+    query: {site_id: site_id, site_ids: site_ids}
+  list_sites:
+    path: /api/v1/sites
+    items_path: data
+    entity: site
+    paginated: true
+  get_site:
+    path: /api/v1/sites/{site_id}
+    items_path: data
+    entity: site
+  list_incidents:
+    path: /api/v1/incidents
+    items_path: data
+    entity: incident
+    paginated: true
+    query:
+      site_id: site_id
+      site_ids: site_ids
+      device_id: device_id
+      status: state
+      severity: priority
+      error_code: fault_code
+      start: from
+      end: to
+  get_incident:
+    path: /api/v1/incidents/{incident_id}
+    items_path: data
+    entity: incident
+  get_incident_statistics:
+    path: /api/v1/incidents/statistics
+    items_path: data
+    entity: incident_statistics
+    query: {site_id: site_id, start: from, end: to}
+  get_system_health:
+    path: /api/v1/system/health
+    items_path: data
+    entity: system_health
+    query: {site_id: site_id, site_ids: site_ids}
+  get_availability_metrics:
+    path: /api/v1/availability
+    items_path: data
+    entity: availability
+    paginated: true
+    query: {site_id: site_id, site_ids: site_ids, device_id: device_id, start: from, end: to}
+  get_historical_metrics:
+    path: /api/v1/metrics/historical
+    items_path: data
+    entity: historical_metrics
+    query: {metric: metric, site_id: site_id, site_ids: site_ids, start: from, end: to}
+
+fields:
+  device:
+    id: device_id
+    name: device_name
+    site_id: site.id
+    site_name: site.name
+    type: kind
+    model: hardware.model
+    serial_number: hardware.serial
+    ip_address: network.ip
+    firmware_version: firmware
+    status: state
+    last_seen_at: last_heartbeat
+    error_code: last_error_code
+    tags: labels
+    is_mock: _mock
+  device_status:
+    device_id: device_ref
+    status: state
+    last_seen_at: last_heartbeat
+    error_code: last_error_code
+    cpu_pct: cpu_pct
+    memory_pct: mem_pct
+    temperature_c: temp_c
+    disk_pct: disk_pct
+    latency_ms: latency_ms
+    open_incident_ids: open_incidents
+    is_mock: _mock
+  log:
+    timestamp: ts
+    level: severity
+    message: text
+    error_code: code
+    device_id: device_ref
+  metric_point:
+    timestamp: at
+    cpu_pct: cpu_pct
+    memory_pct: mem_pct
+    temperature_c: temp_c
+    disk_pct: disk_pct
+    latency_ms: latency_ms
+    online: online
+  site:
+    id: site_code
+    name: site_name
+    code: short_name
+    region: region_name
+    address: street_address
+    timezone: tz
+    active: is_active
+    device_count: device_total
+    device_states: device_states
+    is_mock: _mock
+  incident:
+    id: incident_no
+    device_id: device_ref
+    site_id: site_ref
+    title: summary
+    severity: priority
+    status: state
+    error_code: fault_code
+    category: category
+    opened_at: opened_at
+    resolved_at: closed_at
+    resolution_notes: resolution_notes
+    is_mock: _mock
+  incident_statistics:
+    window: window
+    total: total
+    open: open
+    resolved: resolved
+    by_severity: by_priority
+    by_error_code: by_fault_code
+    by_site: by_site
+    avg_resolution_minutes: avg_resolution_minutes
+    is_mock: _mock
+  system_health:
+    checked_at: checked_at
+    device_total: device_total
+    device_states: device_states
+    online_ratio: online_ratio
+    open_incidents: open_incidents
+    critical_open_incidents: critical_open_incidents
+    services: services
+    is_mock: _mock
+  availability:
+    device_id: device_ref
+    site_id: site_ref
+    date: day
+    uptime_minutes: up_minutes
+    downtime_minutes: down_minutes
+    availability_pct: availability
+  historical_metrics:
+    metric: metric
+    interval: interval
+    points: points
+    is_mock: _mock

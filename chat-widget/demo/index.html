@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo CMS · Device DEV-0006 (MOCK)</title>
+  <!-- In Rails the page context comes from the view; Turbo navigations update it via this meta tag. -->
+  <meta name="pmij-context" content='{"device_id":"DEV-0006","site_id":"SITE-01","page":"/devices/DEV-0006"}'>
+  <style>
+    body { margin: 0; font-family: "Segoe UI", system-ui, Arial, sans-serif; background: #f8fafc; color: #0f172a; }
+    .top { background: #132B40; color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 16px; }
+    .top b { color: #5eead4; } .top .sp { flex: 1; } .top select, .top button { font: inherit; padding: 4px 8px; border-radius: 6px; }
+    main { max-width: 980px; margin: 24px auto; padding: 0 16px; }
+    .banner { background: #fef3c7; color: #92400e; padding: 8px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 16px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .k { font-size: 12px; color: #64748b; text-transform: uppercase; } .v { font-size: 18px; font-weight: 600; }
+    .bad { color: #b91c1c; } a { color: #0F766E; }
+    nav a { margin-right: 14px; }
+    .btn { background: #0F766E; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; margin: 4px 6px 4px 0; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <span>PMIJ <b>CMS</b> (demo page)</span>
+    <span class="sp"></span>
+    <label>Demo user
+      <select id="persona" aria-label="Demo user persona">
+        <option value="operator">Operator (all sites)</option>
+        <option value="site-restricted">Operator (SITE-01, SITE-02 only)</option>
+        <option value="support">Support engineer</option>
+        <option value="viewer">Viewer (SITE-01, read only)</option>
+        <option value="admin">Administrator</option>
+      </select>
+    </label>
+    <span id="who" aria-live="polite"></span>
+  </div>
+  <main>
+    <div class="banner">This page simulates an existing CMS page embedding the widget. Data is <b>MOCK</b> data from the development mock CMS.
+      Authentication uses the development-only demo login; in production Rails proxies requests with the user's session.</div>
+    <nav aria-label="Demo pages">
+      <a href="#" data-ctx='{"device_id":"DEV-0006","site_id":"SITE-01","page":"/devices/DEV-0006"}'>Device DEV-0006</a>
+      <a href="#" data-ctx='{"device_id":"DEV-0002","site_id":"SITE-02","page":"/devices/DEV-0002"}'>Device DEV-0002</a>
+      <a href="#" data-ctx='{"site_id":"SITE-03","page":"/sites/SITE-03"}'>Site SITE-03</a>
+      <a href="#" data-ctx='{"page":"/dashboard"}'>Dashboard (no context)</a>
+    </nav>
+    <div class="card">
+      <h1 id="page-title" style="margin-top:0">Device DEV-0006</h1>
+      <div class="grid">
+        <div><div class="k">Status</div><div class="v bad">offline</div></div>
+        <div><div class="k">Site</div><div class="v">SITE-01 · North Terminal</div></div>
+        <div><div class="k">Model</div><div class="v">DCX-220</div></div>
+        <div><div class="k">Last error</div><div class="v bad">see assistant</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0">JavaScript API</h2>
+      <button class="btn" onclick="PmijChat.open()">PmijChat.open()</button>
+      <button class="btn" onclick="PmijChat.sendMessage('Why is this device offline?')">sendMessage("Why is this device offline?")</button>
+      <button class="btn" onclick="PmijChat.sendMessage('Generate a weekly operations report as PDF and Excel')">Request a report</button>
+      <button class="btn" onclick="PmijChat.close()">PmijChat.close()</button>
+    </div>
+  </main>
+
+  <pmij-chat id="assistant" api-base="/api/v1" title="PMIJ AI Assistant" streaming="true"
+             primary-color="#0F766E" secondary-color="#132B40"></pmij-chat>
+  <script src="/widget/pmij-chat-widget.min.js"></script>
+  <script>
+    async function login(persona) {
+      const r = await fetch("/api/v1/auth/dev-token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ persona }) });
+      if (!r.ok) { document.getElementById("who").textContent = "Demo login disabled (ENABLE_DEV_AUTH=false)"; return; }
+      const { access_token } = await r.json();
+      PmijChat.setAuthToken(access_token);
+      document.getElementById("who").textContent = "signed in as demo " + persona;
+    }
+    const persona = document.getElementById("persona");
+    persona.addEventListener("change", () => { login(persona.value); PmijChat.newConversation(); });
+    login(persona.value);
+    const meta = document.querySelector('meta[name="pmij-context"]');
+    document.querySelectorAll("nav a").forEach((a) => a.addEventListener("click", (e) => {
+      e.preventDefault();
+      // Simulate a Turbo navigation: update the meta tag and fire turbo:load.
+      meta.content = a.dataset.ctx;
+      document.getElementById("page-title").textContent = a.textContent;
+      document.dispatchEvent(new Event("turbo:load"));
+    }));
+    document.dispatchEvent(new Event("turbo:load"));
+  </script>
+</body>
+</html>

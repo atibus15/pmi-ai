@@ -1,0 +1,30 @@
+{
+  "title": "PMIJ AI - Overview",
+  "uid": "pmij-ai-overview",
+  "schemaVersion": 39,
+  "time": {"from": "now-6h", "to": "now"},
+  "refresh": "30s",
+  "panels": [
+    {"type": "timeseries", "title": "HTTP requests / s by status", "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+     "datasource": {"uid": "pmij-prometheus"},
+     "targets": [{"expr": "sum by (status) (rate(pmij_http_requests_total[5m]))", "legendFormat": "{{status}}"}]},
+    {"type": "timeseries", "title": "API latency p95 (s)", "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+     "datasource": {"uid": "pmij-prometheus"},
+     "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(pmij_http_request_seconds_bucket[5m])))", "legendFormat": "p95"}]},
+    {"type": "timeseries", "title": "LLM tokens / min", "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+     "datasource": {"uid": "pmij-prometheus"},
+     "targets": [{"expr": "sum by (model, kind) (rate(pmij_llm_tokens_total[5m])) * 60", "legendFormat": "{{model}} {{kind}}"}]},
+    {"type": "timeseries", "title": "LLM latency p95 (s)", "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+     "datasource": {"uid": "pmij-prometheus"},
+     "targets": [{"expr": "histogram_quantile(0.95, sum by (le, model) (rate(pmij_llm_request_seconds_bucket[10m])))", "legendFormat": "{{model}}"}]},
+    {"type": "timeseries", "title": "Tool calls / min by status", "gridPos": {"x": 0, "y": 16, "w": 12, "h": 8},
+     "datasource": {"uid": "pmij-prometheus"},
+     "targets": [{"expr": "sum by (tool, status) (rate(pmij_tool_calls_total[5m])) * 60", "legendFormat": "{{tool}} {{status}}"}]},
+    {"type": "stat", "title": "Reports (24h)", "gridPos": {"x": 12, "y": 16, "w": 6, "h": 8},
+     "datasource": {"uid": "pmij-prometheus"},
+     "targets": [{"expr": "sum by (status) (increase(pmij_reports_total[24h]))", "legendFormat": "{{status}}"}]},
+    {"type": "stat", "title": "RAG queries (1h)", "gridPos": {"x": 18, "y": 16, "w": 6, "h": 8},
+     "datasource": {"uid": "pmij-prometheus"},
+     "targets": [{"expr": "sum(increase(pmij_rag_queries_total[1h]))"}]}
+  ]
+}

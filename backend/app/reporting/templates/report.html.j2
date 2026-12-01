@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+{% if interactive %}<script>{{ plotly_js | safe }}</script>{% endif %}
+<style>
+  @page { size: A4; margin: 16mm 14mm 18mm 14mm;
+          @bottom-left { content: "{{ title_css }}"; font-size: 8pt; color: #64748B; }
+          @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; color: #64748B; } }
+  :root { --navy: #132B40; --teal: #0F766E; --bg: #F8FAFC; --muted: #64748B; --border: #E2E8F0; }
+  * { box-sizing: border-box; }
+  body { font-family: "DejaVu Sans", Inter, "Segoe UI", Arial, sans-serif; color: #0F172A; font-size: 10pt;
+         margin: 0; background: {% if interactive %}var(--bg){% else %}white{% endif %}; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: {% if interactive %}24px{% else %}0{% endif %}; }
+  header.cover { background: var(--navy); color: white; padding: 22px 26px; border-radius: 8px; margin-bottom: 18px; }
+  header.cover h1 { margin: 0 0 6px; font-size: 20pt; }
+  header.cover .sub { color: #99F6E4; font-size: 10pt; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 8pt; font-weight: bold; }
+  .badge.mock { background: #FEF3C7; color: #92400E; }
+  h2 { color: var(--navy); border-bottom: 2px solid var(--teal); padding-bottom: 4px; margin-top: 22px; font-size: 13pt; }
+  .kpis { display: flex; flex-wrap: wrap; gap: 10px; }
+  .kpi { flex: 1 1 140px; background: white; border: 1px solid var(--border); border-left: 4px solid var(--teal);
+         border-radius: 6px; padding: 10px 12px; }
+  .kpi .v { font-size: 16pt; font-weight: bold; color: var(--navy); }
+  .kpi .l { font-size: 8pt; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .kpi .d { font-size: 8pt; }
+  .up { color: #047857; } .down { color: #B91C1C; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 8.5pt; background: white; }
+  th { background: var(--navy); color: white; text-align: left; padding: 5px 6px; }
+  td { padding: 4px 6px; border-bottom: 1px solid var(--border); }
+  tr:nth-child(even) td { background: #F1F5F9; }
+  .chart { margin: 8px 0; page-break-inside: avoid; background: white; border-radius: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 12px; }
+  ul.findings li { margin-bottom: 4px; }
+  .note { background: #FFFBEB; border: 1px solid #FDE68A; padding: 8px 10px; border-radius: 6px; font-size: 9pt; }
+  .doc { border-left: 3px solid var(--teal); padding: 6px 10px; background: #F0FDFA; margin: 8px 0; page-break-inside: avoid; }
+  .doc pre { white-space: pre-wrap; font-family: inherit; margin: 4px 0 0; }
+  .general { border-left-color: #94A3B8; background: #F8FAFC; }
+  .muted { color: var(--muted); font-size: 8.5pt; }
+  section { page-break-inside: auto; }
+</style>
+</head>
+<body><div class="wrap">
+<header class="cover">
+  <h1>{{ title }}</h1>
+  <div class="sub">{{ period }} · Scope: {{ scope }} · Generated {{ generated_at }}</div>
+  {% if is_mock %}<div style="margin-top:8px"><span class="badge mock">MOCK DATA — development environment</span></div>{% endif %}
+</header>
+
+<section>
+<h2>Executive summary</h2>
+<p>{{ summary }}</p>
+{% if narrative_source == "ai" %}<p class="muted">Narrative drafted by AI from the computed metrics below; all figures are calculated by the analytics engine.</p>
+{% elif narrative_source == "template" %}<p class="muted">Narrative generated from a deterministic template; all figures are calculated by the analytics engine.</p>{% endif %}
+</section>
+
+<section>
+<h2>Key performance indicators</h2>
+<div class="kpis">
+{% for k in kpi_cards %}
+  <div class="kpi"><div class="l">{{ k.label }}</div><div class="v">{{ k.value }}</div>
+  {% if k.delta %}<div class="d {{ k.trend }}">{{ k.delta }} vs previous</div>{% endif %}</div>
+{% endfor %}
+</div>
+</section>
+
+<section>
+<h2>Charts</h2>
+{% if interactive %}<div class="grid">{% for c in charts %}<div class="chart">{{ c | safe }}</div>{% endfor %}</div>
+{% else %}{% for c in charts %}<div class="chart">{{ c | safe }}</div>{% endfor %}{% endif %}
+</section>
+
+<section>
+<h2>Key findings</h2>
+<ul class="findings">{% for f in findings %}<li>{{ f }}</li>{% endfor %}</ul>
+</section>
+
+{% if sites %}<section><h2>Site performance</h2>
+<table><tr><th>Site</th><th>Devices</th><th>Availability %</th><th>Downtime (h)</th><th>Incidents</th><th>MTTR (h)</th></tr>
+{% for s in sites %}<tr><td>{{ s.site_name }}</td><td>{{ s.devices }}</td><td>{{ s.availability_pct }}</td><td>{{ s.downtime_hours }}</td><td>{{ s.incidents }}</td><td>{{ s.mttr_hours if s.mttr_hours is not none else "—" }}</td></tr>{% endfor %}
+</table></section>{% endif %}
+
+{% if breaches %}<section><h2>SLA breaches (target {{ sla_target }}%)</h2>
+<table><tr><th>Device</th><th>Name</th><th>Site</th><th>Availability %</th><th>Downtime (h)</th><th>Incidents</th></tr>
+{% for d in breaches[:25] %}<tr><td>{{ d.device_id }}</td><td>{{ d.device_name or "" }}</td><td>{{ d.site_id }}</td><td>{{ d.availability_pct }}</td><td>{{ d.downtime_hours }}</td><td>{{ d.incidents }}</td></tr>{% endfor %}
+</table>{% if breaches|length > 25 %}<p class="muted">{{ breaches|length - 25 }} more in the Excel export.</p>{% endif %}</section>{% endif %}
+
+{% if recurring %}<section><h2>Recurring issues</h2>
+<table><tr><th>Device</th><th>Name</th><th>Fault code</th><th>Occurrences</th></tr>
+{% for r in recurring[:20] %}<tr><td>{{ r.device_id }}</td><td>{{ r.device_name or "" }}</td><td>{{ r.error_code }}</td><td>{{ r.occurrences }}</td></tr>{% endfor %}
+</table></section>{% endif %}
+
+{% if error_codes %}<section><h2>Incidents by fault code</h2>
+<table><tr><th>Fault code</th><th>Incidents</th><th>Devices</th><th>MTTR (h)</th></tr>
+{% for c in error_codes %}<tr><td>{{ c.error_code }}</td><td>{{ c.incidents }}</td><td>{{ c.devices }}</td><td>{{ c.mttr_hours if c.mttr_hours is not none else "—" }}</td></tr>{% endfor %}
+</table></section>{% endif %}
+
+<section><h2>Incidents ({{ incidents|length }})</h2>
+<table><tr><th>ID</th><th>Opened</th><th>Device</th><th>Severity</th><th>Status</th><th>Code</th><th>Duration (h)</th></tr>
+{% for i in incidents[:incident_limit] %}<tr><td>{{ i.id }}</td><td>{{ (i.opened_at or "")[:16] }}</td><td>{{ i.device_id }}</td><td>{{ i.severity }}</td><td>{{ i.status }}</td><td>{{ i.error_code or "" }}</td><td>{{ i.duration_hours if i.duration_hours is not none else "open" }}</td></tr>{% endfor %}
+</table>{% if incidents|length > incident_limit %}<p class="muted">Showing {{ incident_limit }} most recent; the full list is in the Excel export.</p>{% endif %}
+</section>
+
+<section><h2>Documented resolutions</h2>
+{% for r in resolutions %}<div class="doc"><strong>{{ r.error_code }} — {{ r.issue_key }}: {{ r.title }}</strong>
+<span class="muted"> (source: {{ r.filename }} v{{ r.version }})</span><pre>{{ r.resolution }}</pre></div>
+{% else %}<p class="muted">No documented resolutions matched the most frequent fault codes.</p>{% endfor %}
+</section>
+
+<section><h2>Recommendations</h2>
+{% for r in recommendations %}<div class="doc {% if not r.documented %}general{% endif %}">
+<strong>{% if r.documented %}Documented{% else %}General suggestion (not from documentation){% endif %}:</strong> {{ r.text }}</div>{% endfor %}
+</section>
+
+<section><h2>Data quality notes</h2>
+{% if data_quality %}<div class="note"><ul>{% for n in data_quality %}<li>{{ n }}</li>{% endfor %}</ul></div>
+{% else %}<p class="muted">No data quality issues detected.</p>{% endif %}
+</section>
+
+<section><h2>Metric definitions & references</h2>
+<table><tr><th>Metric</th><th>Formula</th></tr>{% for k, v in formulas.items() %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}</table>
+<p class="muted">Data source: PMIJ CMS via MCP ({{ record_counts }}). Snapshot hash: {{ snapshot_hash[:16] }}. Report ID: {{ report_id }}.</p>
+{% if references %}<p class="muted">Knowledge references: {% for r in references %}{{ r }}{% if not loop.last %}; {% endif %}{% endfor %}</p>{% endif %}
+</section>
+</div></body></html>

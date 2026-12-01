@@ -1,0 +1,101 @@
+[project]
+name = "pmij-ai-backend"
+version = "1.0.0"
+description = "PMIJ AI Support & Report Generator - API, agents, RAG, reporting and workers"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115.6",
+    "uvicorn[standard]>=0.34.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    "email-validator>=2.2.0",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30.0",
+    "psycopg[binary]>=3.2.3",
+    "alembic>=1.14.0",
+    "pgvector>=0.3.6",
+    "redis>=5.2.1",
+    "celery[redis]>=5.4.0",
+    "croniter>=5.0.1",
+    "langgraph>=0.2.60",
+    "langchain-core>=0.3.28",
+    "litellm>=1.57.0",
+    "mcp>=2.3.0,<3",
+    "httpx>=0.28.1",
+    "httpx2>=2.17.0",
+    "pandas>=2.2.3",
+    "numpy>=2.1.0",
+    "plotly>=5.24.1",
+    "jinja2>=3.1.5",
+    "weasyprint>=63.1",
+    "openpyxl>=3.1.5",
+    "boto3>=1.35.90",
+    "pyjwt>=2.10.1",
+    "argon2-cffi>=23.1.0",
+    "python-multipart>=0.0.20",
+    "structlog>=24.4.0",
+    "prometheus-client>=0.21.1",
+    "pyyaml>=6.0.2",
+    "jsonschema>=4.23.0",
+]
+
+[project.optional-dependencies]
+ml = [
+    "sentence-transformers>=3.3.1",
+    "torch>=2.5.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.4",
+    "pytest-asyncio>=0.25.0",
+    "pytest-cov>=6.0.0",
+    "ruff>=0.8.4",
+    "mypy>=1.14.0",
+    "types-pyyaml>=6.0.12",
+    "types-redis>=4.6.0",
+    "boto3-stubs[s3]>=1.35.90",
+]
+
+[tool.uv]
+package = false
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"
+extend-exclude = ["migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "SIM", "RUF"]
+ignore = ["S101", "B008", "RUF012", "S311", "S105", "S106", "RUF001", "RUF002", "RUF003", "S608", "E501", "UP047", "SIM102", "SIM105", "S110", "S112", "RUF007", "ASYNC240", "RUF059", "UP046"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "B", "ASYNC"]
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+ignore_missing_imports = true
+warn_unused_ignores = false
+check_untyped_defs = true
+exclude = ["migrations/", "tests/"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
+markers = [
+    "integration: requires PostgreSQL/Redis (docker compose)",
+    "live: requires running mcp-server and mock-cms services",
+]
+filterwarnings = ["ignore::DeprecationWarning"]

@@ -1,0 +1,27 @@
+groups:
+  - name: pmij-ai
+    rules:
+      - alert: PmijApiDown
+        expr: up{job="pmij-api"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "PMIJ AI API is not reachable"}
+      - alert: PmijHighErrorRate
+        expr: sum(rate(pmij_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(pmij_http_requests_total[5m])), 1) > 0.05
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "More than 5% of API requests are failing"}
+      - alert: PmijToolFailures
+        expr: sum(rate(pmij_tool_calls_total{status!="success"}[10m])) > 0.2
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "MCP/internal tool calls are failing (CMS or MCP server issue?)"}
+      - alert: PmijSlowLlm
+        expr: histogram_quantile(0.95, sum(rate(pmij_llm_request_seconds_bucket[10m])) by (le)) > 30
+        for: 15m
+        labels: {severity: warning}
+        annotations: {summary: "p95 LLM latency above 30 s"}
+      - alert: PmijReportFailures
+        expr: increase(pmij_reports_total{status="failed"}[1h]) > 3
+        labels: {severity: warning}
+        annotations: {summary: "Several report generations failed in the last hour"}

@@ -1,0 +1,116 @@
+# Development override: explicitly enables mock services (mock CMS, deterministic mock LLM,
+# demo login) and exposes debugging ports on 127.0.0.1 only. Never use in production.
+#
+#   cp .env.example .env
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
+
+x-dev-env: &dev-env
+  ENVIRONMENT: development
+  ALLOW_MOCK_SERVICES: "true"
+  ENABLE_DEV_AUTH: "true"
+  LOG_JSON: "false"
+
+services:
+  mock-cms:
+    image: ${IMAGE_PREFIX:-pmij-ai}/mock-cms:${IMAGE_TAG:-latest}
+    build:
+      context: ./mock-cms
+      target: runtime
+    environment:
+      MOCK_CMS_API_KEY: ${CMS_API_KEY}
+      MOCK_CMS_DEVICE_COUNT: ${MOCK_CMS_DEVICE_COUNT:-60}
+    ports:
+      - "127.0.0.1:${DEBUG_PORT_MOCK_CMS:-18090}:8090"
+    restart: unless-stopped
+    networks: [backend]
+
+  mcp-server:
+    environment:
+      ENVIRONMENT: development
+    depends_on:
+      mock-cms: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:${DEBUG_PORT_MCP:-18001}:8001"
+
+  migrate:
+    environment:
+      <<: *dev-env
+    volumes:
+      - model-cache:/models
+      - ./knowledge/samples:/knowledge/samples:ro
+
+  api:
+    environment:
+      <<: *dev-env
+    ports:
+      - "127.0.0.1:${DEBUG_PORT_API:-18000}:8000"
+
+  worker:
+    environment:
+      <<: *dev-env
+
+  scheduler:
+    environment:
+      <<: *dev-env
+
+  postgres:
+    ports:
+      - "127.0.0.1:${DEBUG_PORT_POSTGRES:-15432}:5432"
+
+  minio:
+    ports:
+      - "127.0.0.1:${DEBUG_PORT_MINIO_CONSOLE:-19001}:9001"
+    networks: [data, frontend]
+
+  # ---------------------------------------------------------------- test runners (make test)
+  backend-test:
+    profiles: ["test"]
+    image: ${IMAGE_PREFIX:-pmij-ai}/backend-test:${IMAGE_TAG:-latest}
+    build:
+      context: ./backend
+      target: test
+      args:
+        INSTALL_ML: "false"
+    environment:
+      ENVIRONMENT: test
+      TEST_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/pmij_test
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/3
+      KNOWLEDGE_SAMPLES_DIR: /knowledge/samples
+      PMIJ_LIVE_MCP_URL: http://mcp-server:8001/mcp
+      MCP_SERVICE_TOKEN: ${MCP_SERVICE_TOKEN}
+      MCP_USER_ASSERTION_SECRET: ${MCP_USER_ASSERTION_SECRET}
+    volumes:
+      - ./knowledge/samples:/knowledge/samples:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    networks: [data, backend]
+    command: ["pytest", "-q", "-ra"]
+
+  mcp-server-test:
+    profiles: ["test"]
+    image: ${IMAGE_PREFIX:-pmij-ai}/mcp-server-test:${IMAGE_TAG:-latest}
+    build:
+      context: ./mcp-server
+      target: test
+    networks: [backend]
+
+  e2e:
+    profiles: ["test"]
+    image: ${IMAGE_PREFIX:-pmij-ai}/e2e:${IMAGE_TAG:-latest}
+    build:
+      context: ./e2e
+    environment:
+      E2E_BASE_URL: http://nginx:8080
+      E2E_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL}
+      E2E_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD}
+    ipc: host
+    networks: [frontend]
+
+  mock-cms-test:
+    profiles: ["test"]
+    image: ${IMAGE_PREFIX:-pmij-ai}/mock-cms-test:${IMAGE_TAG:-latest}
+    build:
+      context: ./mock-cms
+      target: test
+    networks: [backend]
