@@ -1,0 +1,81 @@
+PMIJ Support Matrix v1 (TouchMedia, Ginza) - Software - application, content and integrations
+Split by category from PMIJ-Support-Matrix-v1.txt (matrix_version 1.0.0, prepared 2026-09-17,
+status: review_ready_not_deployed). Sources: support SOW Annex A-D (working document; SLA commercial
+terms proposed, not activated) and call notes of 2026-09-17. Related files: PMIJ-Support-Matrix-v1-*.txt
+(hardware, software, scentxp, operating-system, general).
+This preamble is not indexed. Each block below is one knowledge issue in the structured format.
+Location rule: every issue applies to all Pods (1A, 1B, 2A, 2B, 3A, 3B) unless its PRODUCT line names a
+specific Pod. Location-specific entries are used only when the report names that Pod.
+
+ISSUE_ID: TM-SLOW-APPLICATION
+TITLE: Slow or intermittent application
+CATEGORY: software
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- The application runs slowly, pauses, or works only intermittently.
+- Priority guidance: usually P2.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. Do not state or guess a cause.
+- Preserve non-reproducible observations without declaring a cause.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting slow or intermittent application. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+Steps are conditional, not a mandatory reset script: skip checks already completed, preserve evidence before recovery where practical, and stop once resolved or unsafe.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields.
+2. Reload (store, or support with the action button): Press Reload once, or use the "Reload app" button under the assistant's answer (users with Pod control permission; it asks for confirmation, then sends reload_app for the named Pod through the KNX MCP service), once. Allow full application loading, approximately one minute, then retest.
+3. Restart (support, with the action button): Make sure the affected Pod (1A, 1B, 2A, 2B, 3A or 3B) is known (ask only if the reporter has not named it), then use the "Restart PC" button under the assistant's answer (users with Pod control permission; it asks for confirmation, then sends restart_pc for that Pod through the KNX MCP service), once. Allow full startup, approximately five minutes, and do not trigger it again while the Pod restarts. Say the restart was sent only after the button shows it was sent. If the button is not available or the action fails, the store uses the approved manual procedure instead: Power OFF, wait for complete shutdown, then Power ON; do not interrupt startup or shutdown. Retest.
+4. Cross-test (store, guided by support): Where available and approved, select another application. Allow approximately two to three minutes to load. Record whether the symptom follows the application or stays at the physical position.
+5. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): Review logs and performance. Preserve non-reproducible observations without declaring a cause.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-CONTENT-INCORRECT
+TITLE: Approved content rendered incorrectly
+CATEGORY: software
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- Approved content (images, video, text) is displayed incorrectly on the station.
+- Priority guidance: usually P3.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. Do not state or guess a cause.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting approved content rendered incorrectly. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+Steps are conditional, not a mandatory reset script: skip checks already completed, preserve evidence before recovery where practical, and stop once resolved or unsafe.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields.
+2. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): Compare approved asset/version with output. Correct supported deployment faults; source edits or requested changes require separate scope.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-STOREUI-UNAVAILABLE
+TITLE: StoreUI integration unavailable
+CATEGORY: software
+PRODUCT: PMI StoreUI integration (TouchMedia station, Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- The StoreUI integration is unavailable, for example the store tablet cannot reach or control the tables.
+- Priority guidance: P1/P2 depending on impact.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. External network or StoreUI faults are handled by the PMI responsible team.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting storeui integration unavailable. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields. Also record affected tables, tablet behaviour and any known network outage.
+2. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): Record affected tables, tablet behaviour and known network outage. Review supported interface/logs and coordinate PMI StoreUI/network team for external faults.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17

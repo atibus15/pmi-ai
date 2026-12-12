@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/api/v1/chat.py)
+#   Purpose   : Chat endpoints: blocking chat, SSE streaming (queue -> event stream, keep-alives,
+#               disconnect handling) and cancellation.
+#   Data flow : DF-2 entry point
+#   Input     : ChatRequest
+#   Output    : ChatResponse / text/event-stream
+#   Used by   : widget (via Rails or directly), admin assistant
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Chat endpoints: blocking chat, SSE streaming chat and cancellation."""
 
 from __future__ import annotations
@@ -81,7 +91,8 @@ async def chat_stream(body: ChatRequest, principal: CurrentUser) -> StreamingRes
             msg, _ = await service.run(request_id=request_id, conversation=conv, text=text, context=ctx, emit=emit)
             out = await message_out(session, msg, user_id=principal.user_id)
             for a in out.attachments:
-                await queue.put(("attachment", {"kind": a.kind, "report_id": str(a.report_id), "title": a.name, **a.meta}))
+                await queue.put(("attachment", {**a.meta, "id": str(a.id), "kind": a.kind,
+                                                "report_id": str(a.report_id) if a.report_id else None, "title": a.name}))
             await queue.put(("done", {"request_id": request_id, "conversation_id": str(conv.id), "status": msg.status,
                                       "message": out.model_dump(mode="json")}))
         except Exception as exc:

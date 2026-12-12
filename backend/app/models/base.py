@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/models/base.py)
+#   Purpose   : Declarative base with naming conventions plus UUID primary-key and timestamp
+#               mixins.
+#   Data flow : DF-0
+#   Input     : -
+#   Output    : Base, UUIDPk, Timestamps
+#   Used by   : all model modules
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import uuid

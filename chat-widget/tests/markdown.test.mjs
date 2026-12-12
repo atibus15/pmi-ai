@@ -1,3 +1,13 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (chat-widget/tests/markdown.test.mjs)
+//   Purpose   : Verifies the Markdown sanitizer against HTML/script injection, unsafe links and
+//               rendering features.
+//   Data flow : tests for DF-2 (XSS)
+//   Input     : dist/markdown.mjs
+//   Output    : assertions
+//   Used by   : node --test
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderMarkdown } from "../dist/markdown.mjs";
@@ -20,6 +30,20 @@ test("blocks javascript: and protocol-relative links", () => {
 test("attribute breakout in link is impossible", () => {
   const html = renderMarkdown('[x](https://a.com/"onmouseover="alert(1))');
   assert.ok(!html.includes('"onmouseover="'));
+});
+
+test("table rows without a separator (streaming) terminate and stay escaped", () => {
+  // Regression: these inputs used to loop forever (the tab crashed while a table streamed in).
+  for (const md of ["| Field |", "| Field | ", "### Title\n\n| Field |", "| a | b |\n| 1 | 2 |", "text\n| a |\nmore"]) {
+    const html = renderMarkdown(md);
+    assert.ok(html.length < 1000, `unexpected output size for ${JSON.stringify(md)}`);
+    assert.ok(html.includes("|"), "row text is kept as a paragraph");
+  }
+  assert.ok(!renderMarkdown("| <script>x</script> |").includes("<script"));
+  // Every prefix of a streamed table must render (simulates message_delta updates).
+  const full = "### Live CMS data\n\n**Incident Statistics**\n\n| Field | Value |\n|---|---|\n| total | 12 |\n";
+  for (let n = 0; n <= full.length; n++) renderMarkdown(full.slice(0, n));
+  assert.ok(renderMarkdown(full).includes("<table>"));
 });
 
 test("renders tables, lists, code and citations", () => {

@@ -1,3 +1,13 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (chat-widget/build.mjs)
+//   Purpose   : esbuild script producing the minified IIFE bundle, a readable bundle and the ESM
+//               sanitizer used by tests.
+//   Data flow : DF-0 (build)
+//   Input     : src/*.ts
+//   Output    : dist/*.js
+//   Used by   : npm run build (admin-frontend image)
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 import { build } from "esbuild";
 import { mkdirSync } from "node:fs";
 

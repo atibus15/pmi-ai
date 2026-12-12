@@ -1,3 +1,14 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/services/chat.py)
+#   Purpose   : Chat service: validates page context through MCP, persists conversation/messages,
+#               runs the orchestrator with timeout and cancellation, stores sources, attachments,
+#               usage and execution trace.
+#   Data flow : DF-2 (core), DF-3 (context validation)
+#   Input     : message, conversation id, page context, Principal
+#   Output    : assistant Message + SSE events via emit()
+#   Used by   : api/v1/chat.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Chat service: conversation persistence, context validation, orchestration, cancellation."""
 
 from __future__ import annotations
@@ -25,6 +36,7 @@ from app.models import AgentExecution, Conversation, Message, MessageAttachment,
 from app.schemas.chat import ChatContext
 from app.security.permissions import P, Principal
 from app.security.sanitization import sanitize_user_input
+from app.services import pod_actions
 from app.services.audit import audit
 from app.services.usage import persist_usage
 
@@ -183,6 +195,13 @@ class ChatService:
         llm = await build_llm_client(self.db, recorder=recorder)
         tool_ctx = ToolContext(db=self.db, principal=self.principal, mcp=self.mcp, emit=tracking_emit,
                                conversation_id=conversation.id, agent_execution_id=execution.id)
+        # Tell the model, truthfully, which Pod action buttons can appear (decided by code, not the LLM).
+        user_texts = [text] + [m.content for m in reversed(history) if m.role == "user"]
+        pods = pod_actions.detect_pods(user_texts)
+        open_names = await pod_actions.open_actions(self.db, conversation_id, pods) if pod_actions.enabled_for(self.principal) else []
+        principal = self.principal
+        tool_ctx.answer_note = lambda sources: pod_actions.action_note(
+            sources=sources, pods=pods, principal=principal, open_names=open_names, request=text)
         orchestrator = Orchestrator(llm, ToolRegistry(self.mcp), tool_ctx)
         result: AgentResult | None = None
         status, error = "complete", None
@@ -242,6 +261,12 @@ class ChatService:
         for r in (result.reports if result else tool_ctx.reports):
             self.db.add(MessageAttachment(message_id=assistant.id, kind="report", report_id=uuid.UUID(r["report_id"]),
                                           name=r.get("title", "Report"), meta={"formats": r.get("formats", [])}))
+        if status == "complete":
+            # Offer confirmed Pod action buttons (deterministic; the LLM cannot trigger them).
+            for action in pod_actions.suggest_actions(answer=content, sources=tool_ctx.sources,
+                                                      pods=pods, principal=self.principal, request=text):
+                self.db.add(MessageAttachment(message_id=assistant.id, kind=pod_actions.KIND, name=action["name"],
+                                              meta=action["meta"]))
         conversation.updated_at = datetime.now(UTC)
         execution = await self.db.get(AgentExecution, execution_id) or execution
         execution.status = status

@@ -9,19 +9,32 @@
 # Field paths use dot notation into the CMS JSON ("site.id"). Query parameter maps are
 # canonical_name: cms_name.
 
+#
+# Connection values come from the environment (.env, passed to the mcp-server container):
+#   ${CMS_NAME:-default} is replaced by the variable, or the default when it is unset or empty.
+#   Only non-secret CMS_* variables may be referenced; the API key is referenced by NAME only
+#   (auth.secret_env), never interpolated, so it cannot appear in this mapping or the admin dashboard.
+#   CMS_BASE_URL       CMS root URL                       (.env: https://pmijdev.conversar.net)
+#   CMS_ALLOWED_HOSTS  host allowlist, authoritative      (.env: pmijdev.conversar.net)
+#   CMS_API_KEY        the key itself (secret)            (.env)
+#   CMS_AUTH_TYPE      query | api_key | bearer | basic | none   (default: query = ?api_key=...)
+#   CMS_AUTH_PARAM     query parameter name for the key  (default: api_key)
+#   CMS_IS_MOCK        true | false | auto                (default: auto = true only for http://mock-cms)
+
 connection:
-  name: mock-cms
-  base_url: http://mock-cms:8090
-  is_mock: true
+  name: ${CMS_NAME:-pmij-cms}
+  base_url: ${CMS_BASE_URL:-http://mock-cms:8090}
+  is_mock: ${CMS_IS_MOCK:-auto}
   auth:
-    type: api_key          # none | api_key | bearer | basic
-    header: X-API-Key
-    secret_env: CMS_API_KEY   # env var on the MCP server holding the credential (must start with CMS_)
-  timeout_seconds: 15
+    type: ${CMS_AUTH_TYPE:-query}   # the PMIJ CMS API accepts the key only as ?api_key= (headers get 401)
+    param: ${CMS_AUTH_PARAM:-api_key}
+    header: X-API-Key               # used when CMS_AUTH_TYPE=api_key
+    secret_env: CMS_API_KEY         # env var holding the credential (must start with CMS_)
+  timeout_seconds: 60               # /table/sessions.json returns the full history in one response (~16 MB)
   max_retries: 2
   page_size: 100
   max_pages: 20
-  allowed_hosts: [mock-cms]
+  allowed_hosts: []                 # empty = use CMS_ALLOWED_HOSTS from .env (it may only be narrowed here)
 
 pagination:
   page_param: page
@@ -106,8 +119,27 @@ endpoints:
     items_path: data
     entity: historical_metrics
     query: {metric: metric, site_id: site_id, site_ids: site_ids, start: from, end: to}
+  # ScentXP application sessions (verified against the PMIJ dev CMS, 2026-12-11): one record per
+  # customer journey on a Pod (table_id + table_type = Pod id, e.g. "3" + "B" = 3B) with its steps in
+  # session_details. No pagination or filters yet: the endpoint returns the full history.
+  list_table_sessions:
+    path: /api/v1/table/sessions.json
+    items_path: data
+    entity: table_session
+    paginated: false
 
 fields:
+  table_session:
+    id: id
+    pod_type: pod_type
+    table_id: table_id
+    table_type: table_type
+    state: session_state
+    language: language
+    started_at: created_at          # +08:00 offset as sent by the CMS
+    updated_at: updated_at
+    steps_count: details_count
+    steps: session_details          # list of steps (table_state, puck_info, info_content, intensity, SKUs ...; UTC times)
   device:
     id: device_id
     name: device_name

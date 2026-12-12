@@ -1,3 +1,14 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/agents/orchestrator.py)
+#   Purpose   : LangGraph state graph: classify -> retrieve | agent<->tools [->
+#               diagnostics_knowledge] | report_workflow -> answer -> validate, with limits,
+#               streaming events and fallbacks.
+#   Data flow : DF-2 (core), uses DF-3, DF-5, DF-6
+#   Input     : text, history, verified context
+#   Output    : AgentResult (answer, sources, tool activity, reports) + SSE events
+#   Used by   : services/chat.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """LangGraph AI agent orchestrator.
 
 Execution modes
@@ -21,7 +32,7 @@ from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from app.agents.intents import CAPABILITY_FOR_INTENT, MODE_FOR_INTENT, IntentClassification, rule_classify
+from app.agents.intents import CAPABILITY_FOR_INTENT, MODE_FOR_INTENT, IntentClassification, pod_followup, rule_classify
 from app.agents.prompts import CLASSIFY_PROMPT, REPORT_SPEC_PROMPT, system_prompt
 from app.agents.tools import CAPABILITY_TOOLS, ToolContext, ToolExecutor, ToolRegistry
 from app.ai.gateway import LLMClient, structured
@@ -72,6 +83,40 @@ class BudgetExceededError(AppError):
     code = "budget_exceeded"
 
 
+_S = r"[^.!?\n]*"
+# The model offering to show/provide an action button, or asking for a chat confirmation to get one.
+# Buttons are added only by the application, so such a sentence is always false.
+_BUTTON_PROMISE = re.compile(
+    rf"{_S}\b(?:I (?:can|could|will|'ll)|want me to|like me to|let me)\b{_S}\b(?:provide|show|give|display|generate|"
+    rf"send|create|advise|offer)\b{_S}\bbuttons?\b{_S}(?:[.!?]|$)[ \t]*",
+    re.IGNORECASE,
+)
+
+
+# "... use the Volume up button if you have access." -> keep the instruction, drop the hedge.
+_SENTENCE_WITH_BUTTON = re.compile(r"[^.!?\n]*\bbuttons?\b[^.!?\n]*[.!?]?", re.IGNORECASE)
+_ACCESS_HEDGE = re.compile(
+    r",?\s*\bif you have (?:the )?(?:pod control |required |the required )?(?:access|permissions?)\b(?: to [^,.!?\n]*)?,?",
+    re.IGNORECASE,
+)
+
+
+def _drop_access_hedge(match: re.Match[str]) -> str:
+    sentence = match.group(0)
+    cleaned = _ACCESS_HEDGE.sub("", sentence)
+    if cleaned == sentence:
+        return sentence
+    lead = len(sentence) - len(sentence.lstrip())
+    body = cleaned.lstrip()
+    return sentence[:lead] + body[:1].upper() + body[1:]
+
+
+def strip_button_promises(text: str) -> str:
+    cleaned = _BUTTON_PROMISE.sub("", text)
+    cleaned = _SENTENCE_WITH_BUTTON.sub(_drop_access_hedge, cleaned)
+    return re.sub(r"\n{3,}", "\n\n", cleaned) if cleaned != text else text
+
+
 class Orchestrator:
     def __init__(self, llm: LLMClient, registry: ToolRegistry, ctx: ToolContext) -> None:
         self.llm = llm
@@ -117,6 +162,11 @@ class Orchestrator:
             log.warning("prompt_injection_suspected", source="user_message")
         context = state.get("context", {})
         result = rule_classify(text, context_device=context.get("device_id"))
+        previous = self._previous_user_text(state)
+        if result.confidence < 0.9 and result.intent != "report" and pod_followup(text, previous):
+            result = IntentClassification(intent="support", confidence=0.9, reason="follow-up to a Pod action",
+                                          device_id=result.device_id, site_id=result.site_id,
+                                          error_codes=result.error_codes)
         if result.confidence < 0.75 and not self._is_mock and self._check_budget():
             history = state.get("history", [])[-4:]
             msgs = [LLMMessage("system", CLASSIFY_PROMPT), *history, LLMMessage("user", text)]
@@ -155,12 +205,32 @@ class Orchestrator:
         if state.get("intent") == "general" and not extract_error_codes(state["text"]):
             return {}
         await self._status("retrieve", "Searching the support knowledge base")
-        from app.agents.tools import SearchKnowledgeArgs, _search_knowledge
-
-        query = state["text"]
-        await _search_knowledge(self.ctx, SearchKnowledgeArgs(query=query[:500], top_k=self.settings.rag_top_k))
+        await self._search_with_followup(state, top_k=self.settings.rag_top_k)
         await self.ctx.emit("sources", {"sources": self._public_sources()})
         return {}
+
+    async def _search_with_followup(self, state: AgentState, *, top_k: int) -> None:
+        """Search the knowledge base; a follow-up ("it is quiet on everything") is retried with the
+        previous user message, so the topic of the conversation is not lost. The relevance gate applies
+        to both searches."""
+        from app.agents.tools import SearchKnowledgeArgs, _search_knowledge
+
+        text = state["text"]
+        await _search_knowledge(self.ctx, SearchKnowledgeArgs(query=text[:500], top_k=top_k))
+        if self.ctx.sources:
+            return
+        previous = self._previous_user_text(state)
+        if previous:
+            query = f"{previous[:250]} {text[:250]}"
+            await _search_knowledge(self.ctx, SearchKnowledgeArgs(query=query, top_k=top_k))
+
+    @staticmethod
+    def _previous_user_text(state: AgentState) -> str:
+        """The user's earlier message that set the topic: the newest one naming a Pod action, else the newest."""
+        from app.agents.intents import _POD_ACTION
+
+        texts = [m.content for m in reversed(state.get("history", [])) if m.role == "user"]
+        return next((t for t in texts[:3] if _POD_ACTION.search(t)), texts[0] if texts else "")
 
     async def agent(self, state: AgentState) -> AgentState:
         capability = state["capability"]
@@ -227,7 +297,7 @@ class Orchestrator:
                 await _search_knowledge(self.ctx, SearchKnowledgeArgs(query=f"{code} {state['text'][:200]}",
                                                                       error_code=code, top_k=3))
         else:
-            await _search_knowledge(self.ctx, SearchKnowledgeArgs(query=state["text"][:500], top_k=4))
+            await self._search_with_followup(state, top_k=4)
         await self.ctx.emit("sources", {"sources": self._public_sources()})
         return {}
 
@@ -262,7 +332,7 @@ class Orchestrator:
         await self._status("report_queue", "Queuing report generation")
         call = ToolCall.new("generate_report", GenerateReportArgs(
             report_type=spec.report_type.value, start=spec.period_start, end=spec.period_end,
-            site_ids=spec.site_ids, formats=list(spec.formats), title=spec.title).model_dump(mode="json"))
+            site_ids=spec.site_ids, pods=spec.pods, formats=list(spec.formats), title=spec.title).model_dump(mode="json"))
         executor = ToolExecutor(self.registry, self.ctx, CAPABILITY_TOOLS["reporting"])
         await self.ctx.emit("tool_start", {"tool": call.name, "id": call.id, "arguments": call.arguments})
         outcome = await executor.execute(call)
@@ -274,14 +344,20 @@ class Orchestrator:
             return {"tool_results": tool_results,
                     "answer": f"The report could not be queued: {outcome.result.get('error', 'unknown error')}"}
         info = outcome.result["data"]
-        scope = ", ".join(spec.site_ids) if spec.site_ids else "all permitted sites"
+        if spec.report_type == ReportType.SCENTXP_SESSIONS:
+            scope_line = (f"- **Location:** {self.settings.scentxp_location}\n"
+                          f"- **Pods:** {', '.join(spec.pods) if spec.pods else 'all Pods'}\n")
+            target_line = f"- **Times:** {self.settings.scentxp_timezone}\n\n"
+        else:
+            scope_line = f"- **Scope:** {', '.join(spec.site_ids) if spec.site_ids else 'all permitted sites'}\n"
+            target_line = f"- **SLA target:** {spec.sla_target}%\n\n"
         answer = (
             f"I've queued your **{REPORT_TITLES[spec.report_type]}**.\n\n"
             f"- **Period:** {spec.period_start} to {spec.period_end}\n"
-            f"- **Scope:** {scope}\n"
-            f"- **Formats:** {', '.join(f.upper() for f in spec.formats)}\n"
-            f"- **SLA target:** {spec.sla_target}%\n\n"
-            "All metrics are calculated by the analytics engine from CMS data (not by the AI). "
+            + scope_line
+            + f"- **Formats:** {', '.join(f.upper() for f in spec.formats)}\n"
+            + target_line
+            + "All metrics are calculated by the analytics engine from CMS data (not by the AI). "
             "The download links will appear here when the report is ready."
         )
         await self.ctx.emit("attachment", {"kind": "report", "report_id": info["report_id"], "title": info["title"],
@@ -311,8 +387,12 @@ class Orchestrator:
             )
         if not self.ctx.sources and capability in {"technical_support", "diagnostics"}:
             user_content += "\n\n(No documented knowledge sources matched this request.)"
-        messages = [LLMMessage("system", system_prompt(capability, state.get("context"))),
-                    *state.get("history", []), LLMMessage("user", user_content)]
+        system = system_prompt(capability, state.get("context"))
+        if self.ctx.answer_note:
+            note = self.ctx.answer_note(self.ctx.sources)
+            if note:
+                system += "\n\n" + note
+        messages = [LLMMessage("system", system), *state.get("history", []), LLMMessage("user", user_content)]
         chunks: list[str] = []
 
         async def on_delta(delta: str) -> None:
@@ -350,6 +430,7 @@ class Orchestrator:
         content = state.get("answer", "")
         # Strip any echoed delimiters and invalid citations.
         content = re.sub(r"</?untrusted_data[^>]*>", "", content)
+        content = strip_button_promises(content)
         valid_refs = {f"S{s['ref']}" for s in self.ctx.sources}
         content = re.sub(r"\[(S\d+)\]", lambda m: m.group(0) if m.group(1) in valid_refs else "", content)
         cited = set(re.findall(r"\[(S\d+)\]", content))

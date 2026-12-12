@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/tests/integration/test_chat.py)
+#   Purpose   : Verifies chat modes, citations, MCP tool use, site restriction, context
+#               validation, SSE events, cancellation, conversations and injection flags.
+#   Data flow : tests for DF-1, DF-2, DF-3, DF-5
+#   Input     : API client + fakes
+#   Output    : assertions
+#   Used by   : pytest
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import asyncio

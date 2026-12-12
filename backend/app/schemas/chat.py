@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/schemas/chat.py)
+#   Purpose   : Validated chat/conversation API contracts (ChatRequest with page context,
+#               MessageOut with sources/attachments, feedback).
+#   Data flow : DF-2
+#   Input     : JSON request bodies
+#   Output    : validated objects / response models
+#   Used by   : api/v1/chat.py, api/v1/conversations.py, services/chat.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import uuid

@@ -42,10 +42,25 @@ Browser ──(session cookie + CSRF)──> Rails /ai/* ──(signed 60 s JWT 
    * `AiChatController#page_context` — calls `current_user.can_view_device?(id)` etc. if defined;
      replace with Pundit/CanCanCan checks.
 
+## Pod action buttons (KNX)
+
+* The widget calls `POST /ai/pod-actions/:id/execute` with `{confirm: true}` and, for a button that
+  covers several Pods, the ticked Pods (`pods: ["1A", "3B"]`). `AiChatController#execute_pod_action`
+  forwards only those two fields. Rails checks the Pod ids against 1A–3B. The AI service accepts only
+  Pods the button was offered for.
+* Only users whose CMS role maps to an AI role with `pod:control` see the buttons. By default that is
+  `support` (CMS `technician`/`support`) and `admin`. Map store staff who must not restart Pods to
+  `operator` or `viewer`.
+* The AI stack must run the `knx` profile with `KNX_MCP_ENABLED=true`; otherwise no buttons appear.
+
 ## Security model
 
 * **Authentication**: existing Devise/session auth (`authenticate_user!`). The AI backend accepts the
   user only through the signed assertion (60 s lifetime, verified issuer/audience/expiry; max 5 min).
+* **Site codes**: there is one location for now, **PMI-GINZA** (`SCENTXP_LOCATION`).
+  * `PmijAiTokenService#site_ids` must send `PMI-GINZA` for users of the Ginza store, or `"*"` for all sites.
+  * Rails users' sites are overwritten from this token at every sign-in.
+  * A user whose sites do not include PMI-GINZA gets no ScentXP session data.
 * **Authorization**: Rails checks page context against CMS permissions; the AI backend independently
   enforces roles/permissions and site filtering inside every MCP tool.
 * **CSRF**: `protect_from_forgery with: :exception`; the widget sends `X-CSRF-Token` from the meta tag.

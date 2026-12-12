@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/rag/chunker.py)
+#   Purpose   : Issue-aware chunking that keeps symptoms, causes and resolution together and
+#               repeats the issue header in every chunk.
+#   Data flow : DF-4 (chunk step)
+#   Input     : ParsedDocument
+#   Output    : Chunk list
+#   Used by   : rag/ingestion.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Issue-aware chunking.
 
 Structured issues are kept whole whenever they fit so that symptoms, causes and resolution stay

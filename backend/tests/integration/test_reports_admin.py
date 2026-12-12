@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/tests/integration/test_reports_admin.py)
+#   Purpose   : Verifies report generation/download/authorization, cancel/retry, schedules, Rails
+#               assertions, admin permissions, secret protection, login, health.
+#   Data flow : tests for DF-1, DF-6, DF-7, DF-8
+#   Input     : API client + fakes
+#   Output    : assertions
+#   Used by   : pytest
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import io

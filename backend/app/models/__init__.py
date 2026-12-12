@@ -1,3 +1,12 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/models/__init__.py)
+#   Purpose   : Exports all SQLAlchemy ORM models (used by Alembic metadata and services).
+#   Data flow : all flows (persistence)
+#   Input     : -
+#   Output    : ORM classes
+#   Used by   : services, API, migrations/env.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from app.models.auth import Permission, Role, User, UserSiteAccess, role_permissions, user_roles
 from app.models.base import Base
 from app.models.conversation import Conversation, Feedback, Message, MessageAttachment, MessageSource

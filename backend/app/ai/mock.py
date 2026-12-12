@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/ai/mock.py)
+#   Purpose   : Deterministic mock LLM (dev/tests): rule-based classification and tool planning,
+#               grounded answers from sources/tool results, template report narrative, streaming.
+#   Data flow : DF-2, DF-6 (mock mode)
+#   Input     : messages + hints
+#   Output    : LLMResponse
+#   Used by   : ai/gateway.build_llm_client when LLM_PROVIDER=mock
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Deterministic mock LLM for development and automated tests (no external credentials).
 
 It honours the same interface as the LiteLLM client: tool calling, structured output, streaming and
@@ -221,7 +231,12 @@ class MockLLM:
                 tool_calls = self._plan_tools(text, hints, {t.name for t in tools})
             content = "" if tool_calls else "Data collection complete."
         elif purpose == "report_narrative":
-            content = mock_narrative(hints)
+            if hints.get("kind") == "scentxp_sessions":
+                from app.reporting.sessions import session_narrative_template
+
+                content = session_narrative_template(hints)
+            else:
+                content = mock_narrative(hints)
         elif purpose == "title":
             content = re.sub(r"\s+", " ", text).strip()[:60] or "New conversation"
         else:

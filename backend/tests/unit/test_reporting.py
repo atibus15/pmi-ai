@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/tests/unit/test_reporting.py)
+#   Purpose   : Verifies KPI formulas, missing-data handling, comparisons, findings and
+#               XLSX/HTML/PDF rendering safety.
+#   Data flow : tests for DF-6
+#   Input     : synthetic period data
+#   Output    : assertions
+#   Used by   : pytest
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import io
@@ -96,6 +106,15 @@ def test_xlsx_render_and_formula_injection_protection() -> None:
     values = [c.value for ws in wb.worksheets for row in ws.iter_rows() for c in row if isinstance(c.value, str)]
     assert not any(v.startswith(("=", "+", "@")) for v in values), [v for v in values if v.startswith(("=", "+", "@"))]
     assert "'=cmd()" in values and "'+evil" in values
+    # Dashboard first, with native charts whose axes are visible in Excel.
+    import zipfile
+
+    assert wb.sheetnames[0] == "Dashboard"
+    with zipfile.ZipFile(io.BytesIO(render_xlsx(_doc()))) as z:
+        charts = [n for n in z.namelist() if n.startswith("xl/charts/chart")]
+        assert len(charts) >= 4
+        xml = [z.read(n).decode() for n in charts]
+        assert all('<delete val="1"' not in c for c in xml) and sum('<delete val="0"' in c for c in xml) >= 3
 
 
 def test_html_render_escapes_untrusted_text() -> None:

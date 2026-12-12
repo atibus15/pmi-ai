@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/tests/unit/test_security.py)
+#   Purpose   : Verifies tokens, RBAC/site filtering, prompt-injection handling, redaction,
+#               formula injection, passwords and production config validation.
+#   Data flow : tests for DF-1, cross-cutting security
+#   Input     : -
+#   Output    : assertions
+#   Used by   : pytest
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import time

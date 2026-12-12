@@ -1,5 +1,14 @@
 # frozen_string_literal: true
 
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (integrations/ruby-on-rails/config/routes.rb)
+#   Purpose   : Rails routes for the /ai gateway.
+#   Data flow : DF-2, DF-6
+#   Input     : -
+#   Output    : route table
+#   Used by   : Rails router
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 # Merge into the CMS's config/routes.rb.
 Rails.application.routes.draw do
   scope "/ai", defaults: { format: :json } do
@@ -14,6 +23,7 @@ Rails.application.routes.draw do
     patch  "conversations/:id",           to: "ai_chat#update_conversation"
     delete "conversations/:id",           to: "ai_chat#destroy_conversation"
     post   "messages/:id/feedback",       to: "ai_chat#feedback",             as: :ai_message_feedback
+    post   "pod-actions/:id/execute",     to: "ai_chat#execute_pod_action",   as: :ai_pod_action_execute
     get    "assistant/config",            to: "ai_chat#assistant_config",     as: :ai_assistant_config
 
     get    "report-templates",            to: "ai_reports#templates",         as: :ai_report_templates

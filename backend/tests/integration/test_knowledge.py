@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/tests/integration/test_knowledge.py)
+#   Purpose   : Verifies upload, indexing, hybrid search, relevance gate, versioning, duplicates,
+#               deletion and upload validation.
+#   Data flow : tests for DF-4, DF-5
+#   Input     : knowledge/samples
+#   Output    : assertions
+#   Used by   : pytest
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import pytest

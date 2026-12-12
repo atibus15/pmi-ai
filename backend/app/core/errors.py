@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/core/errors.py)
+#   Purpose   : Application exception hierarchy mapped to HTTP status codes
+#               (400/401/403/404/409/429/502).
+#   Data flow : all flows
+#   Input     : -
+#   Output    : AppError subclasses -> JSON error responses
+#   Used by   : services, API, security
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 

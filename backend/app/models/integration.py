@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/models/integration.py)
+#   Purpose   : CMS connection/endpoint mappings, MCP connections, tool executions, AI providers,
+#               AI usage logs and agent executions.
+#   Data flow : DF-3, DF-8, DF-9
+#   Input     : admin config, tool calls, LLM calls
+#   Output    : configuration + audit/usage rows
+#   Used by   : api/v1/admin.py, agents/tools.py, services/chat.py, api/internal.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import uuid
@@ -15,7 +25,7 @@ class CmsConnection(UUIDPk, Timestamps, Base):
     __tablename__ = "cms_connections"
     name: Mapped[str] = mapped_column(String(128), unique=True)
     base_url: Mapped[str] = mapped_column(String(500))
-    auth_type: Mapped[str] = mapped_column(String(32), default="api_key")  # none|api_key|bearer|basic
+    auth_type: Mapped[str] = mapped_column(String(32), default="api_key")  # none|api_key|query|bearer|basic
     auth_header: Mapped[str] = mapped_column(String(128), default="X-API-Key")
     secret_env_var: Mapped[str | None] = mapped_column(String(128))
     allowed_hosts: Mapped[list] = mapped_column(JSONB, default=list)

@@ -30,9 +30,15 @@ All configuration is environment-based (`.env` → Compose → containers). Deve
 
 | Variable | Notes |
 |---|---|
-| `CMS_BASE_URL` | overrides `connection.base_url` of the YAML mapping |
-| `CMS_ALLOWED_HOSTS` | **authoritative** host allowlist (comma separated) |
-| `CMS_API_KEY` | credential referenced by the mapping (`secret_env`); any `CMS_*` name works |
+| `CMS_BASE_URL` | CMS root URL (`${CMS_BASE_URL}` in the mapping; default the mock CMS) |
+| `CMS_ALLOWED_HOSTS` | **authoritative** host allowlist (comma separated); the mapping's `allowed_hosts: []` adds nothing |
+| `CMS_API_KEY` | credential referenced by the mapping (`secret_env`), never interpolated into it |
+| `CMS_AUTH_TYPE` | `query` (default: `?api_key=`, as the PMIJ CMS requires) \| `api_key` (header) \| `bearer` \| `basic` \| `none` |
+| `CMS_AUTH_PARAM` | query parameter name for `query` auth (default `api_key`) |
+| `SESSIONS_CACHE_SECONDS` / `SESSIONS_CACHE_MAX_STALE_SECONDS` / `SESSIONS_CACHE_FALLBACK_SECONDS` | ScentXP session cache in the MCP server: fresh window (600 s), stale-while-revalidate window (3600 s), and the fallback when the CMS is down (86400 s) |
+| `SCENTXP_TIMEZONE` | days and hours in session reports (default `Asia/Tokyo`) |
+| `SCENTXP_LOCATION` | location (site) of all ScentXP sessions until the CMS sends one (default `PMI-GINZA`); site-scoped users need this site |
+| `CMS_NAME` / `CMS_IS_MOCK` | connection name (default `pmij-cms`); mock flag `true`/`false`/`auto` (default: mock only for `http://mock-cms`) |
 | `MCP_TOOL_TIMEOUT_SECONDS` | default 20 |
 | `CMS_MAPPING_FILE` | default `/app/config/cms_mapping.yaml` |
 | `MOCK_CMS_DEVICE_COUNT` | dev mock size (≥ 50) |

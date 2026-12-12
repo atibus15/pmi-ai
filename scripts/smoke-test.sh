@@ -1,4 +1,15 @@
 #!/bin/sh
+
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (scripts/smoke-test.sh)
+#   Purpose   : Smoke test through NGINX: readiness, login, knowledge search, SSE chat, internal
+#               endpoints blocked.
+#   Data flow : DF-1, DF-2, DF-5, DF-9
+#   Input     : running stack
+#   Output    : pass/fail
+#   Used by   : make smoke
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 # Smoke test through NGINX: health, admin login, knowledge search, streaming chat.
 set -eu
 BASE="${BASE_URL:-http://localhost:${NGINX_HTTP_PORT:-8080}}"

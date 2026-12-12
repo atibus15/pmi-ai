@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/reporting/renderers.py)
+#   Purpose   : Renders reports to PDF (Jinja2 + WeasyPrint), Excel (OpenPyXL with native charts,
+#               formula-safe cells) and HTML.
+#   Data flow : DF-6 (render step)
+#   Input     : report document dict
+#   Output    : file bytes
+#   Used by   : reporting/service.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """PDF (Jinja2 + WeasyPrint), Excel (OpenPyXL) and HTML report rendering."""
 
 from __future__ import annotations
@@ -113,6 +123,39 @@ def _sheet(wb: Workbook, title: str, headers: list[str], rows: list[list[Any]], 
     return ws
 
 
+def _operations_dashboard(wb: Workbook, doc: dict[str, Any], daily_ws: Any, daily_n: int, sites_ws: Any, sites_n: int,
+                          codes_ws: Any, codes_n: int, sev_ws: Any, sev_n: int) -> None:
+    from app.reporting import xlsx_style as xs
+
+    a = doc["analysis"]
+    subtitle = f"{doc['period']}  ·  Scope: {doc['scope']}  ·  Generated {doc['generated_at']}"
+    ws = xs.dashboard_sheet(wb, doc["title"], subtitle, mock=bool(doc.get("is_mock")))
+    tiles = [{"label": c["label"], "value": c["value"], "change": f"{c['delta']} vs previous" if c["delta"] else "",
+              "trend": c["trend"]} for c in kpi_cards(a)]
+    first = xs.kpi_tiles(ws, tiles, row=4)
+    xs.section_title(ws, f"B{first}", "Charts")
+    first += 1
+    charts: list[Any] = []
+    if daily_n:
+        charts.append(xs.combo_chart(daily_ws, title="Incidents per day and availability", cat_col=1,
+                                     bars=[(4, xs.NAVY)], line=(2, xs.TEAL), first_row=2, last_row=daily_n + 1,
+                                     bar_title="Incidents", line_title="Availability %", line_format="0.00"))
+    if sites_n:
+        charts.append(xs.bar_chart(sites_ws, title=f"Availability by site (%) - SLA {doc['sla_target']}%", cat_col=2,
+                                   series=[(4, xs.TEAL)], first_row=2, last_row=sites_n + 1, labels=True,
+                                   number_format="0.00"))
+    if sev_n:
+        charts.append(xs.doughnut_chart(sev_ws, title="Incidents by severity", cat_col=1, val_col=2, first_row=2,
+                                        last_row=sev_n + 1))
+    if codes_n:
+        charts.append(xs.bar_chart(codes_ws, title="Top fault codes", cat_col=1, series=[(2, xs.NAVY)], first_row=2,
+                                   last_row=min(codes_n, 10) + 1, horizontal=True, labels=True, top_down=True))
+    for i, chart in enumerate(charts):
+        ws.add_chart(chart, xs.chart_anchor(i, first))
+    if not charts:
+        ws[f"B{first}"] = "No data in the period: no charts to show."
+
+
 def render_xlsx(doc: dict[str, Any]) -> bytes:
     a = doc["analysis"]
     k = a["kpis"]
@@ -160,14 +203,14 @@ def render_xlsx(doc: dict[str, Any]) -> bytes:
     _sheet(wb, "Devices", ["Device", "Name", "Site", "Type", "Status", "Availability %", "Downtime (h)", "Incidents", "Meets SLA"],
            [[d["device_id"], d["device_name"], d["site_id"], d["type"], d["status"], d["availability_pct"], d["downtime_hours"],
              d["incidents"], "yes" if d["meets_sla"] else "no"] for d in a["device_table"]])
-    _sheet(wb, "Sites", ["Site", "Name", "Devices", "Availability %", "Downtime (h)", "Incidents", "MTTR (h)"],
+    sites_ws = _sheet(wb, "Sites", ["Site", "Name", "Devices", "Availability %", "Downtime (h)", "Incidents", "MTTR (h)"],
            [[s["site_id"], s["site_name"], s["devices"], s["availability_pct"], s["downtime_hours"], s["incidents"], s["mttr_hours"]]
             for s in a["site_table"]])
     _sheet(wb, "Incidents", ["ID", "Device", "Site", "Title", "Severity", "Status", "Fault code", "Opened", "Resolved", "Duration (h)"],
            [[i["id"], i["device_id"], i["site_id"], i["title"], i["severity"], i["status"], i["error_code"], i["opened_at"],
              i["resolved_at"], i["duration_hours"]] for i in a.get("incidents", [])],
            widths=[12, 11, 10, 45, 10, 12, 11, 26, 26, 12])
-    _sheet(wb, "Fault codes", ["Fault code", "Incidents", "Devices", "MTTR (h)"],
+    codes_ws = _sheet(wb, "Fault codes", ["Fault code", "Incidents", "Devices", "MTTR (h)"],
            [[c["error_code"], c["incidents"], c["devices"], c["mttr_hours"]] for c in a["error_code_table"]])
     _sheet(wb, "Recurring issues", ["Device", "Name", "Fault code", "Occurrences"],
            [[x["device_id"], x["device_name"], x["error_code"], x["occurrences"]] for x in a["recurring"]])
@@ -190,6 +233,10 @@ def render_xlsx(doc: dict[str, Any]) -> bytes:
             for x in doc["resolutions"]], widths=[12, 12, 40, 30, 90])
     _sheet(wb, "Data quality", ["Note"], [[n_] for n_ in doc["data_quality"]] or [["No data quality issues detected."]], widths=[120])
     _sheet(wb, "Formulas", ["Metric", "Formula"], [[m, f] for m, f in a["formulas"].items()], widths=[24, 100])
+    severity = sorted((k.get("by_severity") or {}).items(), key=lambda x: -x[1])
+    sev_ws = _sheet(wb, "Severity", ["Severity", "Incidents"], [[sv, n_] for sv, n_ in severity])
+    _operations_dashboard(wb, doc, daily_ws, n, sites_ws, len(a["site_table"]), codes_ws, len(a["error_code_table"]),
+                          sev_ws, len(severity))
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

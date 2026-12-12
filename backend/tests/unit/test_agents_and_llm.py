@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/tests/unit/test_agents_and_llm.py)
+#   Purpose   : Verifies intent rules, report-spec heuristics/validation and mock LLM tool
+#               planning, streaming and grounded answers.
+#   Data flow : tests for DF-2, DF-6
+#   Input     : -
+#   Output    : assertions
+#   Used by   : pytest
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -15,6 +25,20 @@ from app.reporting.spec import ReportSpec, ReportType, heuristic_report_spec
     ("Generate a weekly operations report as PDF", "report"),
     ("export incidents to excel", "report"),
     ("How do I fix error E-1042?", "support"),
+    ("Restart pod 1A", "support"),           # Pod action: must reach the knowledge base, not operations
+    ("reload the app on 3b please", "support"),
+    ("can you reboot Pod 2A", "support"),
+    ("pod 1B needs a restart", "support"),
+    ("Shutdown pod 2A", "support"),
+    ("Restart all pods", "support"),
+    ("reboot every pod", "support"),
+    ("volume up on 2A", "support"),
+    ("Pod 3B is too loud, turn the volume down", "support"),
+    ("load aromatic on pod 1B", "support"),
+    ("Pod 3B audio is too quiet", "support"),
+    ("Pod 2B screen is frozen", "support"),  # Pods are stations in the KB, not CMS devices
+    ("the totem at 1a is not detected", "support"),
+    ("load the tobacco on 3A", "support"),
     ("what does error code E-2001 mean", "support"),
     ("Why is DEV-0006 offline?", "diagnostics"),
     ("diagnose device DEV-0002", "diagnostics"),
@@ -24,6 +48,20 @@ from app.reporting.spec import ReportSpec, ReportType, heuristic_report_spec
 ])
 def test_rule_classifier(text: str, intent: str) -> None:
     assert rule_classify(text).intent == intent
+
+
+@pytest.mark.parametrize(("text", "previous", "expected"), [
+    ("yes all of them", "Restart all pods", True),
+    ("yes", "Restart all pods", True),
+    ("1A and 2B", "restart the pods 1A-3B?", True),
+    ("go ahead", "reboot pod 3A", True),
+    ("yes all of them", "Which devices are offline?", False),  # not about a Pod action
+    ("show me the incident statistics for last month at every site", "Restart all pods", False),
+])
+def test_pod_followup(text: str, previous: str, expected: bool) -> None:
+    from app.agents.intents import pod_followup
+
+    assert pod_followup(text, previous) is expected
 
 
 def test_context_device_makes_this_device_diagnostics() -> None:

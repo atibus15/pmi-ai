@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (mcp-server/pmij_mcp/adapter.py)
+#   Purpose   : Read-only CMS HTTP adapter: mapped operations only, host allowlist, safe path
+#               params, no redirects, retries, pagination and field normalisation.
+#   Data flow : DF-3 (CMS access step)
+#   Input     : operation + canonical params
+#   Output    : normalised CmsResult
+#   Used by   : pmij_mcp/server.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Configurable, read-only CMS HTTP adapter.
 
 * Only operations declared in the mapping can be called (no arbitrary URLs).
@@ -91,6 +101,17 @@ class CmsAdapter:
             headers["Authorization"] = "Basic " + base64.b64encode(f"{user}:{secret}".encode()).decode()
         return headers
 
+    def _auth_params(self) -> dict[str, str]:
+        """Query-string credential (``auth.type: query``), added only at request time.
+
+        The key is never part of a URL we store, return or put in an error message, and the httpx
+        request logger is silenced in server.py so it does not reach the logs either.
+        """
+        auth = self.config.connection.auth
+        if auth.type != "query":
+            return {}
+        return {auth.param: os.environ.get(auth.secret_env, "") if auth.secret_env else ""}
+
     def _endpoint(self, operation: str) -> EndpointConfig:
         ep = self.config.endpoints.get(operation)
         if ep is None:
@@ -135,7 +156,7 @@ class CmsAdapter:
             while True:
                 attempt += 1
                 try:
-                    resp = await client.get(url, params=query, headers=self._headers())
+                    resp = await client.get(url, params={**query, **self._auth_params()}, headers=self._headers())
                 except (httpx.TimeoutException, httpx.TransportError) as exc:
                     if attempt > conn.max_retries:
                         raise CmsError(f"CMS unreachable: {type(exc).__name__}") from exc

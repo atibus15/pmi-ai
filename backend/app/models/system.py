@@ -1,3 +1,12 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/models/system.py)
+#   Purpose   : Runtime system settings (admin-editable) and audit log.
+#   Data flow : DF-8, DF-9
+#   Input     : admin changes, security events
+#   Output    : system_settings, audit_logs
+#   Used by   : services/audit.py, api/v1/admin.py, workers/scheduling.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import uuid

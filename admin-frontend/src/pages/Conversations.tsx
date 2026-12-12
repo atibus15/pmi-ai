@@ -1,7 +1,16 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (admin-frontend/src/pages/Conversations.tsx)
+//   Purpose   : Conversation browser (own or all users, audited) with message details.
+//   Data flow : DF-2
+//   Input     : /conversations
+//   Output    : views
+//   Used by   : App.tsx
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 import { useState } from "react";
 import { can, useMe } from "../App";
 import { api, fmt } from "../api";
-import { Badge, Empty, ErrorBox, Modal, PageHeader, renderMarkdown, useAsync } from "../ui";
+import { attempt, Badge, Empty, ErrorBox, Modal, PageHeader, renderMarkdown, useAsync } from "../ui";
 
 export default function Conversations() {
   const me = useMe();
@@ -10,6 +19,7 @@ export default function Conversations() {
   const { data, error, reload } = useAsync(
     () => api<any[]>(`/api/v1/conversations?limit=200${all ? "&all=true" : ""}${q ? `&q=${encodeURIComponent(q)}` : ""}`), [all, q]);
   const [open, setOpen] = useState<any | null>(null);
+  const [err, setErr] = useState<string | null>(null);
 
   const view = async (id: string) => setOpen(await api(`/api/v1/conversations/${id}`));
   const remove = async (id: string) => {
@@ -21,7 +31,7 @@ export default function Conversations() {
   return (
     <>
       <PageHeader title="Conversations" subtitle="Persistent chat history with sources, tool activity and feedback" />
-      <ErrorBox error={error} />
+      <ErrorBox error={error || err} />
       <div className="card mb-4 flex flex-wrap items-center gap-3">
         <input className="input max-w-xs" placeholder="Search titles…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search conversations" />
         {can(me, "conversations:read_all") && (
@@ -36,12 +46,12 @@ export default function Conversations() {
           <tbody>
             {(data ?? []).map((c) => (
               <tr key={c.id}>
-                <td><button className="text-left font-medium text-brand hover:underline" onClick={() => void view(c.id)}>{c.title}</button></td>
+                <td><button className="text-left font-medium text-brand hover:underline" onClick={attempt(() => view(c.id), setErr)}>{c.title}</button></td>
                 {all && <td>{c.owner_email}</td>}
                 <td>{c.message_count}</td>
                 <td className="text-xs text-slate-500">{Object.entries(c.context || {}).filter(([k]) => k !== "page").map(([k, v]) => `${k}=${v}`).join(", ")}</td>
                 <td className="text-xs">{fmt.date(c.updated_at)}</td>
-                <td>{!all && <button className="text-xs text-red-600 hover:underline" onClick={() => void remove(c.id)}>Delete</button>}</td>
+                <td>{!all && <button className="text-xs text-red-600 hover:underline" onClick={attempt(() => remove(c.id), setErr)}>Delete</button>}</td>
               </tr>
             ))}
           </tbody>
@@ -51,7 +61,7 @@ export default function Conversations() {
       {open && (
         <Modal title={open.title} onClose={() => setOpen(null)}>
           <div className="space-y-3">
-            {open.messages.map((m: any) => (
+            {(open.messages ?? []).map((m: any) => (
               <div key={m.id} className={`rounded-lg p-3 text-sm ${m.role === "user" ? "bg-teal-50" : "border border-slate-200"}`}>
                 <div className="mb-1 flex items-center gap-2 text-xs text-slate-500">
                   <b className="uppercase">{m.role}</b> {fmt.date(m.created_at)} {m.intent && <Badge value={m.intent} />} {m.status !== "complete" && <Badge value={m.status} />}

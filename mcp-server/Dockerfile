@@ -15,6 +15,9 @@ ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY --chown=mcp:mcp pmij_mcp ./pmij_mcp
 COPY --chown=mcp:mcp config ./config
+# ScentXP session cache (named volume in Compose; created here so the volume is owned by the mcp user).
+RUN mkdir -p /cache && chown mcp:mcp /cache && chmod 700 /cache
+ENV SESSIONS_CACHE_DIR=/cache
 USER mcp
 EXPOSE 8001
 HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=5 CMD curl -fsS http://127.0.0.1:8001/health || exit 1

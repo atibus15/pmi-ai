@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (mock-cms/app/data.py)
+#   Purpose   : Deterministic synthetic CMS dataset (sites, 60 devices, incidents, availability,
+#               logs, telemetry, error scenarios), flagged as mock.
+#   Data flow : DF-3 (dev data source)
+#   Input     : seed + current hour
+#   Output    : MockDataset
+#   Used by   : mock-cms/app/main.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Deterministic mock CMS dataset.
 
 All records are synthetic and flagged ``"_mock": true``. Field names intentionally differ from the

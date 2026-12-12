@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/migrations/versions/0001_initial.py)
+#   Purpose   : Initial schema migration: all tables, pgvector/pg_trgm extensions, per-dimension
+#               HNSW partial indexes, GIN indexes.
+#   Data flow : DF-0
+#   Input     : -
+#   Output    : database schema
+#   Used by   : alembic
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Initial schema: auth/RBAC, conversations, knowledge (pgvector + FTS), integrations, reports, audit.
 
 Revision ID: 0001_initial

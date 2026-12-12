@@ -1,6 +1,16 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (admin-frontend/src/pages/Assistant.tsx)
+//   Purpose   : Inline streaming assistant with tool activity, sources, report attachments and
+//               page-context simulation.
+//   Data flow : DF-2
+//   Input     : user input, SSE events
+//   Output    : rendered conversation
+//   Used by   : App.tsx
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api, download, newRequestId, streamChat } from "../api";
-import { Badge, ErrorBox, PageHeader, renderMarkdown } from "../ui";
+import { api, ApiError, download, newRequestId, streamChat } from "../api";
+import { attempt, Badge, ErrorBox, PageHeader, renderMarkdown } from "../ui";
 
 interface Turn {
   role: "user" | "assistant";
@@ -24,33 +34,73 @@ export default function Assistant() {
   const abortRef = useRef<AbortController | null>(null);
   const requestRef = useRef<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const timersRef = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const polledRef = useRef(new Set<string>());
 
   useEffect(() => {
     api("/api/v1/assistant/config").then((c) => setSuggestions(c.suggested_questions || [])).catch(() => undefined);
+    const timers = timersRef.current;
+    return () => {
+      // Leaving the page: close the stream and stop report polling.
+      abortRef.current?.abort();
+      timers.forEach(clearTimeout);
+      timers.clear();
+    };
   }, []);
-  useEffect(() => endRef.current?.scrollIntoView({ block: "end" }), [turns]);
+  // Block body on purpose: an effect's return value is its cleanup. Newer browsers return a Promise
+  // from scrollIntoView(), and React would later call it ("x is not a function" → blank page).
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [turns]);
 
+  const later = (fn: () => void, ms: number) => {
+    const id = setTimeout(() => { timersRef.current.delete(id); fn(); }, ms);
+    timersRef.current.add(id);
+  };
+
+  // Updaters must stay pure (React may call them twice): copy every object that gets mutated.
   const update = (fn: (t: Turn) => void) =>
     setTurns((prev) => {
-      const copy = prev.map((t) => ({ ...t, activity: [...t.activity], attachments: [...t.attachments] }));
+      if (!prev.length) return prev; // conversation was reset while a stream/poll was in flight
+      const copy = prev.map((t) => ({ ...t, activity: t.activity.map((a) => ({ ...a })), attachments: t.attachments.map((a) => ({ ...a })) }));
       fn(copy[copy.length - 1]);
       return copy;
     });
 
+  const updateAttachment = (reportId: string, patch: Record<string, unknown>) =>
+    setTurns((prev) => prev.map((t) => t.attachments.some((a) => a.report_id === reportId)
+      ? { ...t, attachments: t.attachments.map((a) => (a.report_id === reportId ? { ...a, ...patch } : a)) }
+      : t));
+
+  const updateAction = (id: string, patch: Record<string, unknown>) =>
+    setTurns((prev) => prev.map((t) => t.attachments.some((a) => a.kind === "pod_action" && a.id === id)
+      ? { ...t, attachments: t.attachments.map((a) => (a.kind === "pod_action" && a.id === id ? { ...a, ...patch } : a)) }
+      : t));
+
   const poll = (reportId: string) => {
+    if (polledRef.current.has(reportId)) return;
+    polledRef.current.add(reportId);
+    let failures = 0;
     const tick = async () => {
       try {
         const r = await api(`/api/v1/reports/${reportId}`);
-        update((t) => {
-          const a = t.attachments.find((x) => x.report_id === reportId);
-          if (a) Object.assign(a, { status: r.status, progress: r.progress, progress_message: r.progress_message, files: r.files });
-        });
-        if (!["completed", "failed", "cancelled"].includes(r.status)) setTimeout(tick, 2000);
+        failures = 0;
+        updateAttachment(reportId, { status: r.status, progress: r.progress, progress_message: r.progress_message, files: r.files });
+        if (!["completed", "failed", "cancelled"].includes(r.status)) later(tick, 2000);
       } catch {
-        setTimeout(tick, 4000);
+        if (++failures < 10) later(tick, 4000);
       }
     };
-    setTimeout(tick, 1500);
+    later(tick, 1500);
+  };
+
+  const reset = () => {
+    abortRef.current?.abort();
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current.clear();
+    polledRef.current.clear();
+    setTurns([]);
+    setConversationId(null);
   };
 
   const send = async (text: string) => {
@@ -85,13 +135,17 @@ export default function Assistant() {
             update((t) => { t.content += data.delta; t.status = "streaming"; });
           } else if (ev === "sources") {
             update((t) => { t.sources = data.sources; });
-          } else if (ev === "attachment" || ev === "report_queued") {
+          } else if (data?.kind === "pod_action" && ev === "attachment") {
+            // Pod action buttons (Reload app / Restart PC): rendered as a button, never polled as a report.
             update((t) => {
-              if (!t.attachments.some((a) => a.report_id === data.report_id)) {
-                t.attachments.push({ ...data });
-                poll(data.report_id);
-              }
+              if (data.id && !t.attachments.some((a) => a.kind === "pod_action" && a.id === data.id)) t.attachments.push({ ...data });
             });
+          } else if (ev === "attachment" || ev === "report_queued") {
+            if (!data?.report_id) return;
+            update((t) => {
+              if (!t.attachments.some((a) => a.report_id === data.report_id)) t.attachments.push({ ...data });
+            });
+            poll(data.report_id);
           } else if (ev === "error") {
             setError(data.message || "Request failed");
           } else if (ev === "done") {
@@ -125,7 +179,7 @@ export default function Assistant() {
   return (
     <>
       <PageHeader title="AI assistant" subtitle="Streaming chat with tool activity, citations and report attachments"
-        actions={<button className="btn-secondary" onClick={() => { setTurns([]); setConversationId(null); }}>New conversation</button>} />
+        actions={<button className="btn-secondary" onClick={reset}>New conversation</button>} />
       <ErrorBox error={error} />
       <div className="grid gap-4 lg:grid-cols-[1fr_260px]">
         <div className="card flex h-[70vh] flex-col p-0">
@@ -163,7 +217,9 @@ export default function Assistant() {
                     ))}
                   </details>
                 )}
-                {t.attachments.map((a) => (
+                {t.attachments.map((a) => a.kind === "pod_action" ? (
+                  <PodActionCard key={a.id} action={a} onChange={(patch) => updateAction(a.id, patch)} />
+                ) : (
                   <div key={a.report_id} className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs">
                     <b>📄 {a.title}</b> — <Badge value={a.status} /> {a.progress_message}
                     {a.status !== "completed" && a.status !== "failed" && (
@@ -171,7 +227,7 @@ export default function Assistant() {
                     )}
                     <div className="mt-1 flex gap-2">
                       {(a.files || []).map((f: any) => (
-                        <button key={f.file_id} className="btn-primary px-2 py-0.5 text-xs" onClick={() => void download(f.download_url, f.filename)}>{f.format.toUpperCase()}</button>
+                        <button key={f.file_id} className="btn-primary px-2 py-0.5 text-xs" onClick={attempt(() => download(f.download_url, f.filename), setError)}>{f.format.toUpperCase()}</button>
                       ))}
                     </div>
                   </div>
@@ -196,7 +252,7 @@ export default function Assistant() {
           {(["device_id", "site_id", "incident_id"] as const).map((k) => (
             <div key={k} className="mb-3">
               <label className="label" htmlFor={k}>{k.replace("_id", "")}</label>
-              <input id={k} className="input" value={ctx[k]} placeholder={k === "device_id" ? "DEV-0006" : k === "site_id" ? "SITE-01" : "INC-00001"}
+              <input id={k} className="input" value={ctx[k]} placeholder={k === "device_id" ? "DEV-0006" : k === "site_id" ? "PMI-GINZA" : "INC-00001"}
                 onChange={(e) => setCtx({ ...ctx, [k]: e.target.value.trim() })} />
             </div>
           ))}
@@ -204,5 +260,81 @@ export default function Assistant() {
         </div>
       </div>
     </>
+  );
+}
+
+// Pod action ("Reload app" / "Restart PC") offered by the backend under an answer. The Pod and function
+// are fixed server-side on the stored attachment; the click only confirms it (POST {confirm: true}).
+const ALL_PODS = ["1A", "1B", "2A", "2B", "3A", "3B"];
+const podsLabel = (pods: string[]) =>
+  pods.length === 1 ? `Pod ${pods[0]}` : pods.join() === ALL_PODS.join() ? "all 6 Pods" : `Pods ${pods.join(", ")}`;
+
+function PodActionCard({ action: a, onChange }: { action: any; onChange: (patch: Record<string, unknown>) => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const [running, setRunning] = useState(false);
+  const label = a.label || "Run action";
+  // Several Pods share one button: a tick box per Pod (Pods already done are single-use unless repeatable).
+  const allPods: string[] = a.pods?.length > 1 ? a.pods : [];
+  const multi = allPods.length > 1;
+  const isDone = (s?: string) => s === "sent" || s === "dry_run";
+  const pending = allPods.filter((p) => a.repeatable || !isDone(a.results?.[p]?.status));
+  const [unticked, setUnticked] = useState<string[]>([]);
+  const targets = pending.filter((p) => !unticked.includes(p));
+  const where = multi ? podsLabel(allPods) : `Pod ${a.pod}`;
+  const targetText = multi ? (targets.length === allPods.length ? podsLabel(targets) : `Pod${targets.length === 1 ? "" : "s"} ${targets.join(", ")}`) : where;
+  const run = async () => {
+    setRunning(true);
+    try {
+      const json = multi ? { confirm: true, pods: targets } : { confirm: true };
+      const r = await api(`/api/v1/pod-actions/${a.id}/execute`, { method: "POST", json });
+      onChange({ status: r.status, message: r.message, error: r.error, executed_at: r.executed_at, results: r.results });
+      setUnticked([]);
+    } catch (e) {
+      const err = e as ApiError;
+      onChange({ status: err.status === 409 ? a.status : "failed", error: null, message: err.message });
+    } finally {
+      setRunning(false);
+      setConfirming(false);
+    }
+  };
+  // Volume buttons change one step per press and stay usable; other actions are single-use.
+  const done = multi ? pending.length === 0 : isDone(a.status) && !a.repeatable;
+  return (
+    <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs" data-testid="pod-action">
+      <div className="mb-1"><b>⚡ {label} on {where}</b> <Badge value={a.status} /></div>
+      {a.status === "sent" && <p className="text-emerald-700">{a.message || `${label} was sent to ${where}.`}{a.wait ? ` Allow ${a.wait}, then retest.` : ""}</p>}
+      {a.status === "dry_run" && <p className="text-slate-600">{a.message || "Dry run: nothing was sent to the Pod."}</p>}
+      {a.status === "partial" && <p className="text-amber-800">Sent to some Pods.{a.error ? ` ${a.error}` : ""}</p>}
+      {a.status === "available" && a.message && <p className="text-slate-600">{a.message}</p>}
+      {a.status === "failed" &&<p className="text-red-700">{a.error || a.message || "The action failed."} Use the manual store procedure if needed.</p>}
+      {multi && (
+        <div className="my-1 flex flex-wrap gap-x-3 gap-y-1">
+          {allPods.map((p) => {
+            const r = a.results?.[p];
+            return (
+              <label key={p} className="inline-flex items-center gap-1" title={r?.error || undefined}>
+                <input type="checkbox" checked={targets.includes(p)} disabled={!pending.includes(p) || running}
+                  onChange={(e) => setUnticked((u) => (e.target.checked ? u.filter((x) => x !== p) : [...u, p]))} />
+                <span className={r ? (isDone(r.status) ? "text-emerald-700" : r.status === "failed" ? "text-red-700" : "") : ""}>
+                  {p}{r ? (isDone(r.status) ? " ✓" : r.status === "failed" ? " ✗" : "") : ""}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+      {!done && !confirming && (
+        <button className="btn-primary px-2 py-0.5 text-xs" disabled={multi && targets.length === 0} onClick={() => setConfirming(true)}>
+          {(a.status === "failed" || a.status === "partial") && !a.repeatable ? "Try again" : label}
+        </button>
+      )}
+      {!done && confirming && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span>{label} on {targetText}? This affects the live station{multi ? "s" : ""}{a.wait ? ` (${a.wait})` : ""}.{a.warning ? <b className="text-red-700"> {a.warning}</b> : null}</span>
+          <button className="btn-danger px-2 py-0.5 text-xs" disabled={running} onClick={() => void run()}>{running ? "Sending…" : "Confirm"}</button>
+          <button className="btn-secondary px-2 py-0.5 text-xs" disabled={running} onClick={() => setConfirming(false)}>Cancel</button>
+        </div>
+      )}
+    </div>
   );
 }

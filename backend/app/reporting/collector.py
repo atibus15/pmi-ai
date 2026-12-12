@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/reporting/collector.py)
+#   Purpose   : Collects devices, sites, incidents and availability for the period and previous
+#               period through MCP as the report owner; produces data-quality notes.
+#   Data flow : DF-6 (collection step) via DF-3
+#   Input     : ReportSpec, Principal
+#   Output    : ReportData
+#   Used by   : reporting/service.py, agents/tools.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Report data collection through the MCP client (same authorization path as the chat agents)."""
 
 from __future__ import annotations

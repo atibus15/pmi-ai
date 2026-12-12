@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/services/serializers.py)
+#   Purpose   : Converts ORM messages/reports into API response shapes (incl. live report status
+#               for attachments).
+#   Data flow : DF-2, DF-6
+#   Input     : Message/Report rows
+#   Output    : MessageOut / dicts
+#   Used by   : api/v1/chat.py, api/v1/conversations.py, api/v1/reports.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import uuid

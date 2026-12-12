@@ -1,0 +1,145 @@
+PMIJ Support Matrix v1 (TouchMedia, Ginza) - General - process, escalation, commercial and remote Pod control
+Split by category from PMIJ-Support-Matrix-v1.txt (matrix_version 1.0.0, prepared 2026-09-17,
+status: review_ready_not_deployed). Sources: support SOW Annex A-D (working document; SLA commercial
+terms proposed, not activated) and call notes of 2026-09-17. Related files: PMIJ-Support-Matrix-v1-*.txt
+(hardware, software, scentxp, operating-system, general).
+This preamble is not indexed. Each block below is one knowledge issue in the structured format.
+Location rule: every issue applies to all Pods (1A, 1B, 2A, 2B, 3A, 3B) unless its PRODUCT line names a
+specific Pod. Location-specific entries are used only when the report names that Pod.
+
+ISSUE_ID: TM-REPORTING-EVIDENCE
+TITLE: What information to collect when reporting a station problem
+CATEGORY: general
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- Staff ask what details are needed to report a problem or open a ticket.
+POSSIBLE_CAUSES:
+- Not applicable; this describes reporting.
+RESOLUTION:
+1. Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence. If a photo or video was uploaded with the report, use it and do not ask again; ask for a photo or short video (if practical) only when none was uploaded.
+2. Do not delay urgent escalation to complete fields.
+3. Collect only necessary operational evidence; never request passwords, tokens or customer personal data.
+4. Record checks already performed and their results so they are not repeated.
+5. Keep observed facts separate from hypotheses.
+VERIFICATION:
+- The report contains location, application/version, symptom, time with timezone, impact and evidence.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-ESCALATION-ROUTING
+TITLE: Escalation routing - who handles what
+CATEGORY: general
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- An issue needs to be escalated and the responsible party must be identified.
+POSSIBLE_CAUSES:
+- Not applicable; this describes responsibilities.
+RESOLUTION:
+- Technical issues: TouchMedia (technical owner for all incident types).
+- Commercial matters and supplier warranty coordination: DVSI.
+- Network and StoreUI: PMI responsible team.
+- Scent device and consumables: ScentXP.
+- Onsite work: authorised local or overseas technician by confirmed booking, capability and access; no guaranteed dispatch.
+When escalating, record findings, unresolved questions, owner and next update. Do not promise repair time or dispatch. Only say a ticket is created or an engineer notified after the application confirms success; never state a ticket ID or dispatch status that has not been confirmed.
+VERIFICATION:
+- The escalation record names the owner and the next update.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-RECOVERY-NOT-ROOT-CAUSE
+TITLE: Restart or recovery fixed it - root cause still unconfirmed
+CATEGORY: general
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- A reload, restart or ScentXP recovery restored service and someone concludes the software or device is fault-free.
+POSSIBLE_CAUSES:
+- Recovery shows only that service was restored; it does not identify the cause.
+RESOLUTION:
+1. Record the outcome as recovered, cause unconfirmed.
+2. Power cycling that restores service does not prove the application is fault-free.
+3. Track recurrence; recurrence remains reportable.
+4. For scent issues, repeat UI and direct tests under comparable conditions after recovery.
+5. Record uncertainty accurately. Do not conceal known evidence or stage a diagnosis.
+VERIFICATION:
+- The record says "recovered, cause unconfirmed" with the before and after results.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-SUPPORT-SCOPE-LOCATIONS
+TITLE: Support scope - Ginza site only (office evaluation system and other locations excluded)
+CATEGORY: general
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- A problem is reported for a system outside the Ginza site, for example the office UX/UI evaluation machine or another location.
+POSSIBLE_CAUSES:
+- Not applicable; this describes the support scope.
+RESOLUTION:
+1. The supported scope is the Ginza site: 3 tables and 6 endpoints. The physical location is separate from the application running on it.
+2. Excluded from support: the office UX/UI evaluation system and other locations.
+3. For an excluded system, record the report and route it; do not claim that Ginza support or any service terms cover it.
+4. The current production version is not known in advance; always record the application and version reported on site.
+VERIFICATION:
+- Out-of-scope reports are recorded and routed without any coverage promise.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-WARRANTY-BOOKING-COMMERCIAL
+TITLE: Warranty, replacement bookings, service terms and chargeable work
+CATEGORY: general
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- Requests such as "book a replacement tomorrow under warranty", questions about response times, free work or what the support service covers.
+POSSIBLE_CAUSES:
+- Not applicable; this describes commercial guardrails.
+RESOLUTION:
+1. Do not promise a booking, replacement, warranty coverage or free work. Diagnosis, coverage and confirmed approval are required first.
+2. The new support service terms are proposed and not activated. Do not present proposed response targets or hours as an active entitlement.
+3. Existing paid maintenance, monitoring and issue resolution continue under the original scope.
+4. Items that need separate approval: new content or features, new scent mapping, security work, hardware and consumables, onsite attendance, travel and freight, third-party charges.
+5. Warranty is assessed using supplier evidence; do not infer warranty from severity. Commercial and supplier warranty coordination: DVSI.
+VERIFICATION:
+- No commitment on booking, warranty, timing or cost was made without confirmed approval.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-KNX-REMOTE-CONTROL
+TITLE: Remote Pod control - action buttons for every Pod (reload, restart, shut down, volume, load aromatic / tobacco / regular) (KNX)
+CATEGORY: general
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- A procedure calls for a reload, a station restart or a volume change, or someone asks to reload, restart, change the volume of, or load aromatic, tobacco or regular on a Pod; support can trigger it remotely with an action button.
+- Someone asks to shut down or power off a Pod remotely (shut down PC).
+POSSIBLE_CAUSES:
+- Not applicable; this describes the remote control actions.
+RESOLUTION:
+How it works: when an answer's next step is one of the functions below for the named Pod(s), the application automatically adds the matching button under the answer (only for users with Pod control permission). The user clicks it and confirms in the button itself; then the KNX MCP service sends the function to the KNX API. The assistant does not provide, show or run buttons and never asks for a confirmation in chat; it only tells the user to use the button.
+Several Pods: when the reporter names several Pods (for example "1A and 2B") or all Pods ("restart all pods", "all of them"), one button covers those Pods. The user ticks the Pods to include (all are ticked) and confirms once; the function is sent to each ticked Pod in turn and the button shows the result per Pod. Do not ask the user to use a separate button or to confirm each Pod in chat.
+If no Pod has been named, no button is shown: ask which Pod or Pods are affected.
+Pods: 1A, 1B (table 1), 2A, 2B (table 2), 3A, 3B (table 3). Use only these values.
+Pod types: 1A and 1B are tobacco or regular Pods; 2A and 2B are menthol Pods; 3A and 3B are aromatic Pods. The load functions exist only on Pods of the matching type: load_tobacco and load_regular on 1A and 1B, load_aromatic on 3A and 3B; the menthol Pods (2A, 2B) have no load function. Every other function is available on every Pod.
+Functions and buttons:
+- reload_app ("Reload app"): reload the application on the Pod. Allow approximately one minute.
+- restart_pc ("Restart PC"): restart the Pod's station PC. Allow approximately five minutes. Use it when a procedure requires a restart.
+- volume_up ("Volume up") / volume_down ("Volume down"): raise or lower the Pod's volume by one step per press. The button can be pressed again for further steps.
+- load_aromatic ("Load aromatic"), load_tobacco ("Load tobacco"), load_regular ("Load regular"): load the aromatic, tobacco or regular setting on the Pod (only on Pods of that type, see Pod types above; if asked for another Pod type, say it is not available there). Use when the reporter or support asks for that setting on the Pod. No time to apply is documented: do not state a duration; ask the reporter to check the Pod after using the button.
+- shutdown_pc ("Shut down PC"): shut down the Pod's station PC. The Pod stays off until it is powered on manually at the store; it cannot be switched on remotely. Offered only when someone explicitly asks to shut down or power off a Pod; never suggest it as a troubleshooting step. When a restart is what is needed, use "Restart PC" instead.
+Rules:
+1. Know which Pods are affected before using a button: if the reporter has not named the Pod(s) or all Pods, ask which; never guess. If the reporter already named them, do not ask them to confirm again.
+2. Use reload, restart, shut down and load buttons once, then wait the stated time before retesting; the same function cannot be resent to a Pod within one minute (per Pod; on a several-Pod button, Pods already sent cannot be ticked again). Volume buttons change one step per press; press again for another step (a short pause between presses applies).
+3. Say an action was done only after the button shows it was sent. If it fails, is unavailable, or shows a dry run, use the manual store procedure.
+4. restart_pc restarts the station only. It is not the ScentXP power-cycle, which keeps its own supplier-approved procedure.
+5. A recovery after reload or restart does not confirm a root cause; record it as recovered, cause unconfirmed.
+VERIFICATION:
+- The Pod, function, time and button result are recorded, and the affected function is retested.
+LAST_UPDATED: 2026-12-12

@@ -1,3 +1,13 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (chat-widget/src/styles.ts)
+//   Purpose   : Shadow-DOM stylesheet with configurable navy/teal branding, responsive and
+//               reduced-motion rules.
+//   Data flow : DF-2 (presentation)
+//   Input     : brand colours
+//   Output    : CSS text
+//   Used by   : chat-widget/src/index.ts
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 export const styles = (primary: string, secondary: string, background: string): string => `
 :host { all: initial; --p: ${primary}; --s: ${secondary}; --bg: ${background}; --muted: #64748b; --border: #e2e8f0;
   --radius: 14px; font-family: Inter, "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: #0f172a; }
@@ -61,6 +71,16 @@ details.sources summary { cursor: pointer; color: var(--s); font-weight: 600; }
 .attachment .bar { height: 6px; background: #e2e8f0; border-radius: 3px; overflow: hidden; margin: 6px 0; }
 .attachment .bar > div { height: 100%; background: var(--p); transition: width .3s; }
 .attachment a { display: inline-block; margin: 4px 6px 0 0; padding: 4px 10px; border-radius: 6px; background: var(--p); color: #fff; text-decoration: none; font-size: 12px; }
+.pod-action { background: #fffbeb; border-color: #fcd34d; }
+.pod-action .pa-note { margin-top: 4px; color: #334155; font-size: 12.5px; } .pod-action .pa-note.err { color: #b91c1c; }
+.pod-action .pa-confirm { margin-top: 6px; color: #92400e; font-weight: 600; font-size: 12.5px; }
+.pod-action .pa-buttons { display: flex; gap: 6px; margin-top: 6px; }
+.pod-action button { border-radius: 6px; padding: 4px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.pod-action .pa-run { border: none; background: var(--p); color: #fff; } .pod-action .pa-run:disabled { opacity: .6; cursor: wait; }
+.pod-action .pa-cancel { border: 1px solid var(--border); background: #fff; color: var(--s); }
+.pod-action .pa-pods { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 12.5px; }
+.pod-action .pa-pods label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+.pod-action .pa-pods .ok { color: #047857; } .pod-action .pa-pods .bad { color: #b91c1c; }
 .actions { display: flex; gap: 4px; margin-top: 6px; }
 .actions button { border: none; background: transparent; color: var(--muted); font-size: 12px; padding: 3px 6px; border-radius: 6px; }
 .actions button:hover { background: #f1f5f9; color: var(--s); } .actions button[aria-pressed="true"] { color: var(--p); font-weight: 700; }

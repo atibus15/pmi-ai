@@ -6,10 +6,27 @@
   site filtering, the relevance gate for citations, the production config validator, NGINX blocks on
   `/internal` and `/metrics`, and the spreadsheet formula-injection guard are all load-bearing.
 * **The LLM never computes metrics.** Report numbers come from `backend/app/reporting/analytics.py`.
+  ScentXP session figures come from `backend/app/reporting/sessions.py`. The raw `list_table_sessions` records
+  are for the report engine only. The LLM gets computed figures through `calculate_session_metrics` and never
+  receives records to count.
 * **Never invent documented procedures.** Only chunks marked `relevant` by
   `app.rag.retrieval.assess_relevance` may be cited; general advice must be labelled as such.
 * **No destructive CMS operations.** The MCP server is read-only by design (`EndpointConfig.method`
   is `Literal["GET"]`). Do not add restart/write tools.
+  * **Scoped exception (approved by the project owner, 2026-12-10): Pod actions.** The separate KNX MCP
+    service (`mcp-server/pmij_mcp/knx_server.py`, container `knx-mcp`, opt-in profile `knx`) exposes one
+    tool, `pod_action`, used for the Pod action buttons in the assistant (eight KNX functions on all six
+    Pods, approved 2026-12-11: reload_app, restart_pc, shutdown_pc, volume_up/down, load_aromatic/tobacco/regular;
+    the load functions only on Pods of the matching type (2026-12-12: 1A/1B tobacco or regular → load_tobacco,
+    load_regular; 2A/2B menthol → none; 3A/3B aromatic → load_aromatic), enforced in the backend and the KNX service;
+    only the volume buttons may be pressed again, with a short step cooldown; shutdown_pc is offered only when
+    the user's own message asks for a shutdown and its confirmation warns that the Pod stays off; when several
+    or all Pods are named, one button covers them with a tick box per Pod, and the request body may only narrow
+    the stored Pods, sent one by one, each audited). Keep it that way:
+    only `app.services.pod_actions` calls it (via `KnxMcpClient`), and only after the user confirmed an
+    action button; never register it with the agent tool registry or let the LLM call it; keep the Pod and
+    function allowlists closed, the `pod:control` permission, the separate service token and assertion
+    audience (`pmij-knx-mcp`), the cooldown, no retries and the audit logging. Do not add other write tools.
 * CMS responses, TXT documents and tool results are **untrusted data**: wrap them with
   `app.security.sanitization.wrap_untrusted` / `to_untrusted_json` before giving them to a model.
 * Do not log or return secrets. API keys and CMS credentials are referenced by env var **name**
@@ -27,6 +44,8 @@
 | `backend/app/api/` | REST + SSE routers; `deps.py` for auth/permissions |
 | `backend/migrations/` | Alembic; `0001_initial` includes per-dimension HNSW partial indexes |
 | `mcp-server/pmij_mcp/` | `MCPServer` tools, config/allowlist, adapter, auth |
+| `mcp-server/pmij_mcp/knx_server.py` | KNX control MCP (Pod actions; scoped exception above) |
+| `backend/app/services/pod_actions.py` | When to offer Pod action buttons; executes confirmed actions |
 | `mcp-server/config/cms_mapping.yaml` | **Edit this** when the real CMS API spec arrives |
 | `chat-widget/src/` | Web Component; `markdown.ts` is the escape-first sanitizer |
 | `admin-frontend/src/pages/` | Dashboard pages |

@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (mcp-server/pmij_mcp/auth.py)
+#   Purpose   : Service-token ASGI middleware and verification of backend-signed user assertions
+#               (UserContext with permissions/sites).
+#   Data flow : DF-1 -> DF-3
+#   Input     : Authorization + assertion headers
+#   Output    : UserContext or 401/forbidden
+#   Used by   : pmij_mcp/server.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """MCP server authentication and authorization.
 
 Two layers:
@@ -45,7 +55,9 @@ class UserContext:
         return self.site_ids is not None
 
 
-def decode_user_assertion(token: str | None) -> UserContext:
+def decode_user_assertion(token: str | None, audience: str = "pmij-mcp-server") -> UserContext:
+    """Verify a backend-signed assertion. Each MCP service checks its own audience, so an assertion
+    minted for the read-only CMS server cannot be replayed against the KNX control server."""
     if not token:
         raise ToolAuthError("missing user assertion")
     secret = os.environ.get("MCP_USER_ASSERTION_SECRET", "")
@@ -54,7 +66,7 @@ def decode_user_assertion(token: str | None) -> UserContext:
             token,
             secret,
             algorithms=["HS256"],
-            audience="pmij-mcp-server",
+            audience=audience,
             issuer="pmij-ai-backend",
             options={"require": ["exp", "iat", "sub"]},
             leeway=5,

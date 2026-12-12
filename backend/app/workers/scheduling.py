@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/workers/scheduling.py)
+#   Purpose   : Cron schedule dispatch (creates reports as the schedule owner) and data retention
+#               (reports, conversations, audit logs).
+#   Data flow : DF-7
+#   Input     : report_schedules, retention settings
+#   Output    : new reports, deleted expired data
+#   Used by   : workers/tasks.py, api/v1/reports.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Report schedules (cron, UTC) and data retention."""
 
 from __future__ import annotations

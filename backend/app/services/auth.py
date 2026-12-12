@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/services/auth.py)
+#   Purpose   : Resolves bearer tokens to Principals: verifies Rails assertions and syncs
+#               user/roles/sites, or local access tokens; local login.
+#   Data flow : DF-1
+#   Input     : Authorization header
+#   Output    : Principal
+#   Used by   : api/deps.py, api/v1/auth.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Authentication: resolves bearer tokens (local access tokens or Rails assertions) to Principals."""
 
 from __future__ import annotations

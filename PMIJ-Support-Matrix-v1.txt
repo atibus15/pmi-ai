@@ -1,0 +1,579 @@
+PMIJ Support Matrix v1 (TouchMedia, Ginza) - knowledge base edition
+Converted from PMIJ-Support-Matrix-v1.json (matrix_version 1.0.0, prepared 2026-09-17,
+status: review_ready_not_deployed). Sources: support SOW Annex A-D (working document; SLA commercial
+terms proposed, not activated) and call notes of 2026-09-17 (UI/direct scent tests, ScentXP recovery
+longer than three minutes, audio checks).
+This preamble is not indexed. Each block below is one knowledge issue in the structured format.
+Location rule: every issue applies to all Pods (1A, 1B, 2A, 2B, 3A, 3B) unless its PRODUCT line names a
+specific Pod. Location-specific entries are used only when the report names that Pod.
+
+ISSUE_ID: TM-SCREEN-UNRESPONSIVE
+TITLE: Blank or unresponsive screen or touchscreen
+CATEGORY: hardware
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- The station screen is blank, frozen or does not respond to touch input.
+- Reported as: touchscreen not working, touch screen not responding, screen frozen, screen black, display not working, nothing happens when touching the screen (any Pod: 1A, 1B, 2A, 2B, 3A, 3B).
+- Priority guidance: P1/P2 depending on impact.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. Do not state or guess a cause.
+- Recovery after reload or restart does not confirm a root cause.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting blank or unresponsive screen. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+Steps are conditional, not a mandatory reset script: skip checks already completed, preserve evidence before recovery where practical, and stop once resolved or unsafe.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields.
+2. Reload (store, or support with the action button): Press Reload once, or use the "Reload app" button under the assistant's answer (users with Pod control permission; it asks for confirmation, then sends reload_app for the named Pod through the KNX MCP service), once. Allow full application loading, approximately one minute, then retest.
+3. Restart (support, with the action button): Confirm the affected Pod (1A, 1B, 2A, 2B, 3A or 3B) with the reporter, then use the "Restart PC" button under the assistant's answer (users with Pod control permission; it asks for confirmation, then sends restart_pc for that Pod through the KNX MCP service), once. Allow full startup, approximately five minutes, and do not trigger it again while the Pod restarts. Say the restart was sent only after the button shows it was sent. If the button is not available or the action fails, the store uses the approved manual procedure instead: Power OFF, wait for complete shutdown, then Power ON; do not interrupt startup or shutdown. Retest.
+4. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): Review device, application and connectivity; arrange authorised local inspection if physical cause is suspected.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-RECOGNITION-FAILURE
+TITLE: Touch or Totem not responding
+CATEGORY: hardware
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- Touch input or a Totem is not recognised by the station.
+- Reported as: totem not working, totem not detected, product not recognised, touch not registering when a Totem is placed (any Pod: 1A, 1B, 2A, 2B, 3A, 3B).
+- Priority guidance: P1/P2 depending on impact.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. Do not state or guess a cause.
+- Recovery after repositioning or reload does not confirm a root cause.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting touch or totem not responding. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+Steps are conditional, not a mandatory reset script: skip checks already completed, preserve evidence before recovery where practical, and stop once resolved or unsafe.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields.
+2. Reposition (store): Return Totems to home positions and retry. Check externally visible sticker damage. Do not replace stickers solely for minor image movement.
+3. Reload (store, or support with the action button): Press Reload once, or use the "Reload app" button under the assistant's answer (users with Pod control permission; it asks for confirmation, then sends reload_app for the named Pod through the KNX MCP service), once. Allow full application loading, approximately one minute, then retest.
+4. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): Review recognition events and configuration. Physical failure requires exchange assessment.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-SLOW-APPLICATION
+TITLE: Slow or intermittent application
+CATEGORY: software
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- The application runs slowly, pauses, or works only intermittently.
+- Priority guidance: usually P2.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. Do not state or guess a cause.
+- Preserve non-reproducible observations without declaring a cause.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting slow or intermittent application. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+Steps are conditional, not a mandatory reset script: skip checks already completed, preserve evidence before recovery where practical, and stop once resolved or unsafe.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields.
+2. Reload (store, or support with the action button): Press Reload once, or use the "Reload app" button under the assistant's answer (users with Pod control permission; it asks for confirmation, then sends reload_app for the named Pod through the KNX MCP service), once. Allow full application loading, approximately one minute, then retest.
+3. Restart (support, with the action button): Confirm the affected Pod (1A, 1B, 2A, 2B, 3A or 3B) with the reporter, then use the "Restart PC" button under the assistant's answer (users with Pod control permission; it asks for confirmation, then sends restart_pc for that Pod through the KNX MCP service), once. Allow full startup, approximately five minutes, and do not trigger it again while the Pod restarts. Say the restart was sent only after the button shows it was sent. If the button is not available or the action fails, the store uses the approved manual procedure instead: Power OFF, wait for complete shutdown, then Power ON; do not interrupt startup or shutdown. Retest.
+4. Cross-test (store, guided by support): Where available and approved, select another application. Allow approximately two to three minutes to load. Record whether the symptom follows the application or stays at the physical position.
+5. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): Review logs and performance. Preserve non-reproducible observations without declaring a cause.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-MINOR-IMAGE-MOVEMENT
+TITLE: Minor Totem image movement
+CATEGORY: hardware
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- The Totem image moves slightly on screen.
+- Priority guidance: P3 only if a fault is established.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. Minor movement alone is not a defect.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting minor totem image movement. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+Check whether recognition actually fails before any other action. Do not immediately replace stickers.
+Steps are conditional, not a mandatory reset script: skip checks already completed, preserve evidence before recovery where practical, and stop once resolved or unsafe.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields.
+2. Reposition (store): Return Totems to home positions and retry. Check externally visible sticker damage. Do not replace stickers solely for minor image movement.
+3. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): Check for persistent material recognition failure. Minor movement alone is not a defect or justification for sticker replacement.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-DESKTOP-VISIBLE
+TITLE: Unexpected desktop or browser
+CATEGORY: software
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- The station shows the operating system desktop or a browser window instead of the application.
+- Priority guidance: P2/P3 depending on impact.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. Do not state or guess a cause.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting unexpected desktop or browser. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+Steps are conditional, not a mandatory reset script: skip checks already completed, preserve evidence before recovery where practical, and stop once resolved or unsafe.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields.
+2. Reload (store, or support with the action button): Press Reload once, or use the "Reload app" button under the assistant's answer (users with Pod control permission; it asks for confirmation, then sends reload_app for the named Pod through the KNX MCP service), once. Allow full application loading, approximately one minute, then retest.
+3. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): Review startup and application state; investigate recurrence.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-CONTENT-INCORRECT
+TITLE: Approved content rendered incorrectly
+CATEGORY: software
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- Approved content (images, video, text) is displayed incorrectly on the station.
+- Priority guidance: usually P3.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. Do not state or guess a cause.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting approved content rendered incorrectly. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+Steps are conditional, not a mandatory reset script: skip checks already completed, preserve evidence before recovery where practical, and stop once resolved or unsafe.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields.
+2. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): Compare approved asset/version with output. Correct supported deployment faults; source edits or requested changes require separate scope.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-SCENT-ABSENT-DELAYED
+TITLE: Scent absent or delayed
+CATEGORY: scent
+PRODUCT: ScentXP scent device (TouchMedia station, Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- A selected scent is not dispensed, or is dispensed later than expected (for example, a scent delayed by several seconds).
+- Priority guidance: P1/P2 depending on impact.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. Do not infer a cause from smell or from recovery alone.
+- See "Scent UI versus direct trigger comparison" for how to interpret test results.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting scent absent or delayed. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+Steps are conditional, not a mandatory reset script: skip checks already completed, preserve evidence before recovery where practical, and stop once resolved or unsafe.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields.
+2. UI scent test (store, guided by support): Test the reported scent through the UI. Record scent code, physical Pod, trigger time and observed dispensing time.
+3. Direct scent trigger (authorised technician only): Using authorised diagnostic access, directly trigger the same scent on the same device. Record command and dispensing times. Never ask store staff to access internal diagnostic controls.
+4. ScentXP recovery (store, guided by support, under the supplier-approved procedure): If the issue occurs, apply the approved ScentXP power-cycle procedure. Recovery takes more than three minutes; wait until fully ready before retesting. This is distinct from the station restart. Record the result before and after recovery.
+5. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): Compare UI and direct-trigger evidence. Correct supported interface faults. Route verified correct-trigger device failures to ScentXP; do not infer cause from smell or recovery alone.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-SCENT-UI-DIRECT-COMPARISON
+TITLE: Scent UI versus direct trigger comparison (interpreting scent test results)
+CATEGORY: scent
+PRODUCT: ScentXP scent device (TouchMedia station, Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- Scent tests have been run through the UI and by direct trigger, and the results need to be interpreted.
+POSSIBLE_CAUSES:
+- No single result proves a root cause; each finding only points to the next line of investigation.
+RESOLUTION:
+Prerequisites for a valid comparison:
+- Same confirmed scent code and physical device.
+- Record device readiness and test conditions.
+- Authorised direct trigger access (authorised technician only; never store staff).
+Interpretation:
+- UI delayed, direct trigger immediate: investigate application, integration, command timing and test conditions. Not yet proof of application root cause.
+- Both delayed: investigate device and shared communication path; refer evidence to ScentXP when correct command delivery is confirmed.
+- No scent detected: verify mapping and installed scent with authorised supplier/site evidence. Absence of smell does not establish cartridge absence.
+- Recovery temporarily resolves the issue: record as recovered, cause unconfirmed. Track recurrence.
+After recovery: repeat UI and direct tests under comparable conditions. Compare another confirmed comparable Pod if authorised.
+VERIFICATION:
+- Test conditions, scent code, physical Pod, trigger and dispensing times are recorded for both tests.
+- The outcome is recorded as observed facts, separate from hypotheses.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-SCENTXP-RECOVERY-WAIT
+TITLE: ScentXP recovery takes more than three minutes - when to retest
+CATEGORY: scent
+PRODUCT: ScentXP scent device (TouchMedia station, Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- The ScentXP device has been power-cycled (recovery procedure) and staff ask whether they can test yet, for example after three minutes.
+POSSIBLE_CAUSES:
+- The stated ScentXP recovery time is more than three minutes; testing earlier can give a false result.
+RESOLUTION:
+1. Wait until the ScentXP device is fully ready before retesting; recovery takes more than three minutes.
+2. The ScentXP power-cycle is the supplier-approved procedure and is distinct from the station restart (Power OFF / Power ON of the station).
+3. Record the result before and after recovery.
+VERIFICATION:
+- The device is fully ready before the retest, and results before and after recovery are recorded.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-SCENT-CODE-VS-SLOT
+TITLE: Scent code is not a physical slot number
+CATEGORY: scent
+PRODUCT: ScentXP scent device (TouchMedia station, Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- A scent code is being treated as a physical slot or cartridge position (for example "scent code 16, so slot 16 is empty").
+POSSIBLE_CAUSES:
+- Scent codes and physical slots are different identifiers; the mapping between them must be verified per device.
+RESOLUTION:
+1. Keep the scent code distinct from the physical slot.
+2. Never interpret a scent code as a physical slot without a verified device mapping.
+3. Verify mapping and installed scent with authorised supplier/site evidence. Absence of smell does not establish cartridge absence.
+4. New scent mapping requires separate approval.
+VERIFICATION:
+- Any slot or cartridge statement is backed by a verified device mapping.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-STOREUI-UNAVAILABLE
+TITLE: StoreUI integration unavailable
+CATEGORY: network
+PRODUCT: PMI StoreUI integration (TouchMedia station, Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- The StoreUI integration is unavailable, for example the store tablet cannot reach or control the tables.
+- Priority guidance: P1/P2 depending on impact.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. External network or StoreUI faults are handled by the PMI responsible team.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting storeui integration unavailable. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields. Also record affected tables, tablet behaviour and any known network outage.
+2. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): Record affected tables, tablet behaviour and known network outage. Review supported interface/logs and coordinate PMI StoreUI/network team for external faults.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-CONTROL-PANEL-UNAVAILABLE
+TITLE: Control panel unavailable
+CATEGORY: hardware
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- A control on the station control panel does not work or the control panel is unavailable.
+- Priority guidance: usually P2.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. Do not state or guess a cause.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting control panel unavailable. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+Do not instruct anyone to use a failed control.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields. Also record the failed control and application state, and photograph visible damage if no photo was already uploaded.
+2. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): Record failed control and application state; photograph visible damage. Review controller status and arrange authorised inspection. Do not instruct use of a failed control.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-AUDIO-INCORRECT
+TITLE: Audio absent or incorrect
+CATEGORY: audio
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- No audio, or the wrong audio, is played on the station.
+- Priority guidance: usually P2.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. Do not state or guess a cause.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting audio absent or incorrect. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+Steps are conditional, not a mandatory reset script: skip checks already completed, preserve evidence before recovery where practical, and stop once resolved or unsafe.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields.
+2. Audio check (store): Adjust volume in small increments, one step at a time, and test the expected content.
+3. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): Review baseline playback and output. Authorised support checks Windows audio/output and control panel settings; physical repairs and creative changes are separate.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-LIGHTING-UNAVAILABLE
+TITLE: Lighting unavailable
+CATEGORY: hardware
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- Station lighting does not turn on or does not respond.
+- Priority guidance: usually P2.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. Do not state or guess a cause.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting lighting unavailable. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields. Also record the visible assembly condition.
+2. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): Record visible assembly condition. Check control commands and integration; arrange authorised physical diagnosis where required.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-POWER-VENTILATION-CABLING
+TITLE: Power, ventilation or cabling concern
+CATEGORY: safety
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- A concern about power, ventilation, overheating or cabling at the station.
+- Priority guidance: based on impact.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. Do not state or guess a cause.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting power, ventilation or cabling concern. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+No internal inspection by store staff. Stop use if unsafe and follow the store safety procedure.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields.
+2. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): No internal inspection by store staff. Stop use if unsafe and follow store safety procedure. Arrange qualified inspection.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-MECHANICAL-FAULT
+TITLE: Physical or mechanical fault
+CATEGORY: hardware
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- A physical or mechanical part of the station is visibly damaged, broken or loose (for example casing, panel, mount, hinge or glass).
+- Not for screen, touch, Totem, audio, lighting or scent faults without visible physical damage; use the matching issue for those.
+- Priority guidance: P2/P3 depending on impact.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. Do not state or guess a cause.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting physical or mechanical fault. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+Photograph (if no photo or video was already uploaded) and report without dismantling.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields.
+2. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): Photograph and report without dismantling. Assess repair and warranty using supplier evidence; do not infer warranty from severity.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-STORE-STAFF-SAFETY-LIMITS
+TITLE: What store staff must not do (opening equipment, unplugging cables, technician tools)
+CATEGORY: safety
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- Store staff ask whether they can open the table, unplug or move cables, dismantle parts, or use technician or diagnostic tools.
+POSSIBLE_CAUSES:
+- Not applicable; this is a safety rule.
+RESOLUTION:
+1. Untrained store users must not open equipment, dismantle assemblies, alter wiring, disable security controls or access technician tools.
+2. Do not give instructions for untrained dismantling. Route the request to authorised support.
+3. Store staff never access internal diagnostic controls; direct device tests are done only by an authorised technician.
+4. If the condition is unsafe, stop use and follow the store safety procedure; a qualified inspection is arranged by support.
+5. Record the situation (table, Pod, symptom, time, evidence such as a photo; ask for a photo only if none was uploaded) and escalate to support.
+VERIFICATION:
+- No equipment was opened or rewired by store staff, and the request is recorded and routed to authorised support.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-RECOVERY-NOT-ROOT-CAUSE
+TITLE: Restart or recovery fixed it - root cause still unconfirmed
+CATEGORY: process
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- A reload, restart or ScentXP recovery restored service and someone concludes the software or device is fault-free.
+POSSIBLE_CAUSES:
+- Recovery shows only that service was restored; it does not identify the cause.
+RESOLUTION:
+1. Record the outcome as recovered, cause unconfirmed.
+2. Power cycling that restores service does not prove the application is fault-free.
+3. Track recurrence; recurrence remains reportable.
+4. For scent issues, repeat UI and direct tests under comparable conditions after recovery.
+5. Record uncertainty accurately. Do not conceal known evidence or stage a diagnosis.
+VERIFICATION:
+- The record says "recovered, cause unconfirmed" with the before and after results.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-KNOWN-ISSUE-3A-TOUCHSCREEN
+TITLE: Known issue - Pod 3A touchscreen (applies only when Pod 3A is reported)
+CATEGORY: hardware
+PRODUCT: TouchMedia station (Ginza), Pod 3A only
+ERROR_CODE: N/A
+SYMPTOMS:
+- Touchscreen problems reported at Pod 3A (table 3).
+- Applies only when the reporter names Pod 3A. Do not mention this known issue for any other Pod, or when no Pod has been named yet.
+POSSIBLE_CAUSES:
+- Known issue; root cause not confirmed.
+RESOLUTION:
+Use this entry only as background for reports that name Pod 3A. For every other Pod, follow the normal procedure (TM-SCREEN-UNRESPONSIVE or TM-RECOGNITION-FAILURE) without referring to this entry.
+1. Replacement is separately quoted; do not promise replacement or its timing.
+2. Do not attribute every new symptom at 3A to this issue. Use known issues as context, never as proof of cause for a new symptom.
+3. Handle new symptoms with the matching incident procedure (record, checks, escalate).
+VERIFICATION:
+- New symptoms at 3A are recorded and handled as their own incidents.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-SUPPORT-SCOPE-LOCATIONS
+TITLE: Support scope - Ginza site only (office evaluation system and other locations excluded)
+CATEGORY: process
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- A problem is reported for a system outside the Ginza site, for example the office UX/UI evaluation machine or another location.
+POSSIBLE_CAUSES:
+- Not applicable; this describes the support scope.
+RESOLUTION:
+1. The supported scope is the Ginza site: 3 tables and 6 endpoints. The physical location is separate from the application running on it.
+2. Excluded from support: the office UX/UI evaluation system and other locations.
+3. For an excluded system, record the report and route it; do not claim that Ginza support or any service terms cover it.
+4. The current production version is not known in advance; always record the application and version reported on site.
+VERIFICATION:
+- Out-of-scope reports are recorded and routed without any coverage promise.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-ESCALATION-ROUTING
+TITLE: Escalation routing - who handles what
+CATEGORY: process
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- An issue needs to be escalated and the responsible party must be identified.
+POSSIBLE_CAUSES:
+- Not applicable; this describes responsibilities.
+RESOLUTION:
+- Technical issues: TouchMedia (technical owner for all incident types).
+- Commercial matters and supplier warranty coordination: DVSI.
+- Network and StoreUI: PMI responsible team.
+- Scent device and consumables: ScentXP.
+- Onsite work: authorised local or overseas technician by confirmed booking, capability and access; no guaranteed dispatch.
+When escalating, record findings, unresolved questions, owner and next update. Do not promise repair time or dispatch. Only say a ticket is created or an engineer notified after the application confirms success; never state a ticket ID or dispatch status that has not been confirmed.
+VERIFICATION:
+- The escalation record names the owner and the next update.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-WARRANTY-BOOKING-COMMERCIAL
+TITLE: Warranty, replacement bookings, service terms and chargeable work
+CATEGORY: commercial
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- Requests such as "book a replacement tomorrow under warranty", questions about response times, free work or what the support service covers.
+POSSIBLE_CAUSES:
+- Not applicable; this describes commercial guardrails.
+RESOLUTION:
+1. Do not promise a booking, replacement, warranty coverage or free work. Diagnosis, coverage and confirmed approval are required first.
+2. The new support service terms are proposed and not activated. Do not present proposed response targets or hours as an active entitlement.
+3. Existing paid maintenance, monitoring and issue resolution continue under the original scope.
+4. Items that need separate approval: new content or features, new scent mapping, security work, hardware and consumables, onsite attendance, travel and freight, third-party charges.
+5. Warranty is assessed using supplier evidence; do not infer warranty from severity. Commercial and supplier warranty coordination: DVSI.
+VERIFICATION:
+- No commitment on booking, warranty, timing or cost was made without confirmed approval.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-REPORTING-EVIDENCE
+TITLE: What information to collect when reporting a station problem
+CATEGORY: process
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- Staff ask what details are needed to report a problem or open a ticket.
+POSSIBLE_CAUSES:
+- Not applicable; this describes reporting.
+RESOLUTION:
+1. Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence. If a photo or video was uploaded with the report, use it and do not ask again; ask for a photo or short video (if practical) only when none was uploaded.
+2. Do not delay urgent escalation to complete fields.
+3. Collect only necessary operational evidence; never request passwords, tokens or customer personal data.
+4. Record checks already performed and their results so they are not repeated.
+5. Keep observed facts separate from hypotheses.
+VERIFICATION:
+- The report contains location, application/version, symptom, time with timezone, impact and evidence.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-KNX-REMOTE-CONTROL
+TITLE: Remote Pod control - Reload app and Restart PC action buttons (KNX)
+CATEGORY: process
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- A procedure calls for a reload or a station restart, and support can trigger it remotely with an action button.
+POSSIBLE_CAUSES:
+- Not applicable; this describes the remote control actions.
+RESOLUTION:
+How it works: when an answer's next step is a reload or restart of one named Pod, the assistant shows a "Reload app" or "Restart PC" button for that Pod to users with Pod control permission. The button asks for confirmation, then the KNX MCP service sends the function to the KNX API. The assistant itself never runs an action.
+If no Pod has been named, or more than one, no button is shown: ask which Pod is affected.
+Pods: 1A, 1B (table 1), 2A, 2B (table 2), 3A, 3B (table 3). Use only these values.
+Functions:
+- reload_app: reload the application on the Pod. Allow approximately one minute.
+- restart_pc: restart the Pod's station PC. Allow approximately five minutes. Use it when a procedure requires a restart.
+- volume_up / volume_down, load_aromatic, load_tobacco, load_regular: KNX functions that exist but are not offered as buttons and are not used by any procedure in this matrix.
+Rules:
+1. Confirm the Pod with the reporter before using a button; never guess the Pod.
+2. Use each button once, then wait the stated time before retesting. The same action cannot be resent to a Pod within one minute.
+3. Say an action was done only after the button shows it was sent. If it fails, is unavailable, or shows a dry run, use the manual store procedure.
+4. restart_pc restarts the station only. It is not the ScentXP power-cycle, which keeps its own supplier-approved procedure.
+5. A recovery after reload or restart does not confirm a root cause; record it as recovered, cause unconfirmed.
+VERIFICATION:
+- The Pod, function, time and button result are recorded, and the affected function is retested.
+LAST_UPDATED: 2026-12-10

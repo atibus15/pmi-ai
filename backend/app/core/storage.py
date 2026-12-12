@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/core/storage.py)
+#   Purpose   : S3-compatible object storage wrapper (MinIO in dev) for reports, snapshots and
+#               archived documents.
+#   Data flow : DF-4, DF-6
+#   Input     : bytes + bucket/key
+#   Output    : stored objects / bytes
+#   Used by   : reporting/service.py, api/v1/knowledge.py, api/v1/reports.py, workers
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """S3-compatible object storage (MinIO in development)."""
 
 from __future__ import annotations

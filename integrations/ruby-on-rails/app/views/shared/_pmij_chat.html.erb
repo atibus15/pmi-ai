@@ -1,3 +1,23 @@
+<%# --------------------------------------------------------------------------------------------
+    FILE DEFINITION  (integrations/ruby-on-rails/app/views/shared/_pmij_chat.html.erb)
+      Purpose   : Layout partial embedding the widget with page context meta tag and Turbo
+                  permanence.
+      Data flow : DF-2 (client bootstrap)
+      Input     : page objects (device/site/incident)
+      Output    : widget markup
+      Used by   : application layout
+      See docs/data-flow.md for the diagrams of each flow.
+    -------------------------------------------------------------------------------------------- %>
+<%# --------------------------------------------------------------------------------------------
+    FILE DEFINITION  (integrations/ruby-on-rails/app/views/shared/_pmij_chat.html.erb)
+      Purpose   : Layout partial embedding the widget with page context meta tag and Turbo
+                  permanence.
+      Data flow : DF-2 (client bootstrap)
+      Input     : page objects (device/site/incident)
+      Output    : widget markup
+      Used by   : application layout
+      See docs/data-flow.md for the diagrams of each flow.
+    -------------------------------------------------------------------------------------------- %>
 <%# PMIJ AI chat widget. Render once in the application layout, inside the body element:
       render "shared/pmij_chat", device_id: @device&.code, site_id: @site&.code, incident_id: @incident&.number
     data-turbo-permanent keeps the widget (and an in-progress conversation) alive across Turbo visits.

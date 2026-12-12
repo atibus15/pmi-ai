@@ -1,4 +1,14 @@
 #!/bin/sh
+
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (scripts/backup.sh)
+#   Purpose   : Backs up PostgreSQL and object storage buckets with checksums.
+#   Data flow : DF-0 (operations)
+#   Input     : .env, running stack
+#   Output    : backups/<timestamp>/
+#   Used by   : make backup
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 # Backs up PostgreSQL (custom-format dump) and the MinIO buckets into ./backups/<UTC timestamp>/.
 # Usage: ./scripts/backup.sh            (uses docker-compose.yml + COMPOSE_OVERRIDE, default dev override)
 set -eu

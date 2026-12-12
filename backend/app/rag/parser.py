@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/rag/parser.py)
+#   Purpose   : Parses support TXT files: structured ISSUE_ID/TITLE/... sections or free-form
+#               headings; extracts error codes.
+#   Data flow : DF-4 (parse step)
+#   Input     : TXT text
+#   Output    : ParsedDocument (issues / sections)
+#   Used by   : rag/ingestion.py, agents/intents.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """TXT support-document parsing.
 
 Two formats are supported:

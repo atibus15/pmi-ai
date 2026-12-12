@@ -1,3 +1,13 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (chat-widget/src/markdown.ts)
+//   Purpose   : Escape-first safe Markdown renderer (tables, lists, code, safe links, [S#]
+//               citations).
+//   Data flow : DF-2 (render step)
+//   Input     : assistant Markdown
+//   Output    : sanitised HTML
+//   Used by   : widget, admin dashboard
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 /**
  * Minimal, safe Markdown renderer.
  *
@@ -101,7 +111,11 @@ export function renderMarkdown(source: string): string {
       i++;
       continue;
     }
-    const para: string[] = [];
+    // Always consume the current line: anything that reached here matched no block rule. A
+    // table-like row without its |---| separator (e.g. a table still streaming in) is excluded by
+    // the loop condition below, so without this the outer loop never advanced (infinite loop →
+    // tab out of memory).
+    const para: string[] = [lines[i++]];
     while (
       i < lines.length &&
       lines[i].trim() &&

@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (e2e/test_widget.py)
+#   Purpose   : Browser tests of the widget on the demo page: streaming + citations, context
+#               changes, tool activity, XSS, keyboard, report download.
+#   Data flow : tests for DF-2, DF-6
+#   Input     : running stack
+#   Output    : assertions
+#   Used by   : pytest-playwright
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Chat widget end-to-end tests against the running dev stack (demo CMS page + real API/MCP/mock CMS)."""
 
 import re

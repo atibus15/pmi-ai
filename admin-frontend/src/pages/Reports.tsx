@@ -1,7 +1,17 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (admin-frontend/src/pages/Reports.tsx)
+//   Purpose   : Report form, list with progress/cancel/retry/download/details, and schedule
+//               management.
+//   Data flow : DF-6, DF-7
+//   Input     : report spec, schedules
+//   Output    : queued reports, files
+//   Used by   : App.tsx
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 import { useEffect, useState, type FormEvent } from "react";
 import { can, useMe } from "../App";
 import { api, download, fmt } from "../api";
-import { Badge, Empty, ErrorBox, Json, Modal, Notice, PageHeader, useAsync } from "../ui";
+import { attempt, Badge, Empty, ErrorBox, Json, Modal, Notice, PageHeader, useAsync } from "../ui";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const daysAgo = (n: number) => iso(new Date(Date.now() - n * 86400000));
@@ -54,7 +64,7 @@ export function ReportsPage() {
         </div>
         <div><label className="label" htmlFor="start">From</label><input id="start" type="date" className="input" value={form.period_start} onChange={(e) => setForm({ ...form, period_start: e.target.value })} /></div>
         <div><label className="label" htmlFor="end">To (inclusive)</label><input id="end" type="date" className="input" value={form.period_end} onChange={(e) => setForm({ ...form, period_end: e.target.value })} /></div>
-        <div><label className="label" htmlFor="sites">Sites (comma separated, empty = all permitted)</label><input id="sites" className="input" value={form.site_ids} placeholder="SITE-01, SITE-02" onChange={(e) => setForm({ ...form, site_ids: e.target.value })} /></div>
+        <div><label className="label" htmlFor="sites">Sites (comma separated, empty = all permitted)</label><input id="sites" className="input" value={form.site_ids} placeholder="PMI-GINZA" onChange={(e) => setForm({ ...form, site_ids: e.target.value })} /></div>
         <div><label className="label" htmlFor="sla">SLA target %</label><input id="sla" type="number" step="0.1" min={50} max={100} className="input" value={form.sla_target} onChange={(e) => setForm({ ...form, sla_target: Number(e.target.value) })} /></div>
         <div><label className="label" htmlFor="rtitle">Custom title</label><input id="rtitle" className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
         <fieldset>
@@ -79,7 +89,7 @@ export function ReportsPage() {
           <tbody>
             {(data ?? []).map((r) => (
               <tr key={r.id}>
-                <td><button className="text-left font-medium text-brand hover:underline" onClick={async () => setDetail(await api(`/api/v1/reports/${r.id}`))}>{r.title}</button></td>
+                <td><button className="text-left font-medium text-brand hover:underline" onClick={attempt(async () => setDetail(await api(`/api/v1/reports/${r.id}`)), setErr)}>{r.title}</button></td>
                 <td>
                   <Badge value={r.status} />
                   {["queued", "running"].includes(r.status) && (
@@ -91,12 +101,12 @@ export function ReportsPage() {
                 <td className="text-xs">{r.source}</td>
                 <td className="text-xs">{fmt.date(r.created_at)}</td>
                 <td className="whitespace-nowrap">{r.files.map((f: any) => (
-                  <button key={f.file_id} className="btn-secondary mr-1 px-2 py-0.5 text-xs" onClick={() => void download(f.download_url, f.filename)}>{f.format.toUpperCase()}</button>
+                  <button key={f.file_id} className="btn-secondary mr-1 px-2 py-0.5 text-xs" onClick={attempt(() => download(f.download_url, f.filename), setErr)}>{f.format.toUpperCase()}</button>
                 ))}</td>
                 <td className="whitespace-nowrap text-xs">
                   {["queued", "running"].includes(r.status) && <button className="mr-2 text-amber-700 hover:underline" onClick={() => void act(`/api/v1/reports/${r.id}/cancel`)}>Cancel</button>}
                   {["failed", "cancelled"].includes(r.status) && <button className="mr-2 text-brand hover:underline" onClick={() => void act(`/api/v1/reports/${r.id}/retry`)}>Retry</button>}
-                  <button className="text-red-600 hover:underline" onClick={async () => { if (confirm("Delete report and files?")) { await api(`/api/v1/reports/${r.id}`, { method: "DELETE" }); void reload(); } }}>Delete</button>
+                  <button className="text-red-600 hover:underline" onClick={attempt(async () => { if (confirm("Delete report and files?")) { await api(`/api/v1/reports/${r.id}`, { method: "DELETE" }); void reload(); } }, setErr)}>Delete</button>
                 </td>
               </tr>
             ))}
@@ -165,8 +175,8 @@ export function SchedulesPage() {
               <td className="font-medium">{s.name}</td><td className="font-mono text-xs">{s.cron}</td><td className="text-xs">{s.spec_template.report_type} · {s.spec_template.period_days}d</td>
               <td className="text-xs">{fmt.date(s.next_run_at)}</td><td className="text-xs">{fmt.date(s.last_run_at)}</td><td><Badge value={s.is_active ? "active" : "paused"} /></td>
               <td className="whitespace-nowrap text-xs">
-                <button className="mr-2 text-brand hover:underline" onClick={async () => { await api(`/api/v1/report-schedules/${s.id}/run`, { method: "POST" }); setNotice("Report queued from schedule."); }}>Run now</button>
-                <button className="text-red-600 hover:underline" onClick={async () => { if (confirm("Delete schedule?")) { await api(`/api/v1/report-schedules/${s.id}`, { method: "DELETE" }); void reload(); } }}>Delete</button>
+                <button className="mr-2 text-brand hover:underline" onClick={attempt(async () => { await api(`/api/v1/report-schedules/${s.id}/run`, { method: "POST" }); setNotice("Report queued from schedule."); }, setErr)}>Run now</button>
+                <button className="text-red-600 hover:underline" onClick={attempt(async () => { if (confirm("Delete schedule?")) { await api(`/api/v1/report-schedules/${s.id}`, { method: "DELETE" }); void reload(); } }, setErr)}>Delete</button>
               </td>
             </tr>
           ))}</tbody>

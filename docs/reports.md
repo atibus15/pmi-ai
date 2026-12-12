@@ -6,6 +6,22 @@ Daily / weekly / monthly operations, device health, availability, incident analy
 issues, SLA compliance, site performance, root cause analysis and custom. All types share the same
 validated `ReportSpec` and analytics; the type sets the title, default period and emphasis.
 
+**ScentXP session report** (`scentxp_sessions`): customer sessions on the Pods. It has its own collector, Pandas analytics, PDF/HTML template and Excel workbook (`app/reporting/sessions.py`, `session_render.py`). It covers:
+* sessions and scent releases, fire rate and completion rate;
+* the journey funnel and drop-off;
+* a per-Pod table, days and hours in `SCENTXP_TIMEZONE`;
+* flavours, categories, intensity, Pod types, languages and products shown;
+* a comparison with the previous period.
+
+Excel: both report families open on a **Dashboard** sheet:
+* a title banner;
+* KPI tiles with the change against the previous period;
+* native charts: combo charts with a secondary axis, column and bar charts with data labels, doughnuts.
+
+The data sheets are real Excel tables with banded rows, filters and number formats (`app/reporting/xlsx_style.py`).
+
+The optional `pods` filter takes 1A–3B and defaults to all Pods. Sessions on unknown Pods and sessions never closed are listed in the data-quality notes. The definitions are in the report.
+
 Requests come from the **report form** (admin dashboard / Rails `POST /ai/reports`), **natural
 language** in chat ("SLA report for SITE-02 last month as Excel with 99.5% SLA") or **schedules**
 (cron, UTC, run with the owner's permissions).

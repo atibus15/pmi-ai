@@ -1,3 +1,12 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/services/audit.py)
+#   Purpose   : Writes redacted audit log entries for security-relevant actions.
+#   Data flow : DF-9
+#   Input     : action, actor, resource, details
+#   Output    : audit_logs rows
+#   Used by   : API routers, services/chat.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import uuid

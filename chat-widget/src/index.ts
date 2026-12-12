@@ -1,3 +1,14 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (chat-widget/src/index.ts)
+//   Purpose   : <pmij-chat> Web Component: UI, SSE over fetch, cancellation, history, citations,
+//               report attachments with polling, feedback, Turbo lifecycle and the global PmijChat
+//               JS API.
+//   Data flow : DF-2 (client side), DF-6 (attachments)
+//   Input     : user input, page context, SSE events
+//   Output    : API requests, rendered conversation
+//   Used by   : CMS pages (via Rails partial), demo page
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 /**
  * <pmij-chat> - framework-independent PMIJ AI chat widget (Web Component + Shadow DOM).
  *
@@ -15,7 +26,14 @@ import { styles } from "./styles";
 type Json = Record<string, any>;
 interface PageContext { page?: string; device_id?: string; site_id?: string; incident_id?: string }
 interface Source { ref: number; issue_key?: string; issue_title?: string; document_title?: string; filename?: string; version?: number; section?: string; excerpt?: string }
-interface Attachment { kind: string; report_id: string; title?: string; status?: string; progress?: number; progress_message?: string; files?: { format: string; filename: string; download_url: string }[] }
+interface Attachment { kind: string; id?: string; report_id?: string; title?: string; status?: string; progress?: number; progress_message?: string; files?: { format: string; filename: string; download_url: string }[];
+  /* pod_action */ pod?: string | null; pods?: string[]; results?: Record<string, { status: string; error?: string | null }>; function?: string; label?: string; wait?: string; repeatable?: boolean; warning?: string; error?: string | null; message?: string | null; executed_at?: string }
+const ALL_PODS = ["1A", "1B", "2A", "2B", "3A", "3B"];
+/** "Pod 1A", "Pods 1A, 2B" or "all 6 Pods" (same wording as the backend). */
+function podsLabel(pods: string[]): string {
+  if (pods.length === 1) return `Pod ${pods[0]}`;
+  return pods.join() === ALL_PODS.join() ? "all 6 Pods" : `Pods ${pods.join(", ")}`;
+}
 interface ChatMessage { id?: string; role: "user" | "assistant"; content: string; sources?: Source[]; attachments?: Attachment[]; activity?: Json[]; status?: string; feedback?: number | null; request?: string }
 
 const ICONS = {
@@ -40,6 +58,10 @@ export class PmijChatElement extends HTMLElement {
   private suggestions: string[] = [];
   private welcome = "Hi! Ask me about devices, incidents, known issues or reports.";
   private pollers = new Map<string, number>();
+  private confirming = new Set<string>();
+  private runningActions = new Set<string>();
+  /** Pods ticked on a several-Pod action (attachment id -> Pods); default: every Pod not done yet. */
+  private podChoice = new Map<string, Set<string>>();
   private els!: { panel: HTMLElement; body: HTMLElement; input: HTMLTextAreaElement; form: HTMLFormElement; status: HTMLElement;
     launcher: HTMLButtonElement; ctx: HTMLElement; history: HTMLElement; live: HTMLElement };
 
@@ -335,29 +357,32 @@ export class PmijChatElement extends HTMLElement {
     reply.sources = msg.sources || reply.sources;
     reply.activity = (msg.tool_activity || []).map((t: Json) => ({ tool: t.tool, status: t.status, summary: t.summary }));
     reply.feedback = msg.feedback ?? null;
-    for (const a of msg.attachments || []) this.upsertAttachment(reply, { kind: a.kind, report_id: a.report_id, title: a.name, ...a.meta });
+    for (const a of msg.attachments || []) this.upsertAttachment(reply, { ...a.meta, kind: a.kind, id: a.id, report_id: a.report_id, title: a.name });
   }
 
   private upsertAttachment(reply: ChatMessage, att: Attachment): void {
-    if (!att.report_id) return;
+    const isAction = att.kind === "pod_action";
+    const key = isAction ? att.id : att.report_id;
+    if (!key) return;
     reply.attachments = reply.attachments || [];
-    const existing = reply.attachments.find((a) => a.report_id === att.report_id);
+    const existing = reply.attachments.find((a) => (isAction ? a.kind === "pod_action" && a.id === key : a.report_id === key));
     if (existing) Object.assign(existing, att);
     else reply.attachments.push(att);
     const current = existing || att;
+    if (isAction) return;
     if (current.status !== "completed" && current.status !== "failed" && current.status !== "cancelled") this.pollReport(current);
   }
 
   private pollReport(att: Attachment, delay = 1500): void {
-    if (this.pollers.has(att.report_id)) return;
+    if (!att.report_id || this.pollers.has(att.report_id)) return;
     const tick = async (): Promise<void> => {
       try {
-        const r = await this.api(`${this.apiBase}/reports/${encodeURIComponent(att.report_id)}`);
+        const r = await this.api(`${this.apiBase}/reports/${encodeURIComponent(att.report_id!)}`);
         Object.assign(att, { status: r.status, progress: r.progress, progress_message: r.progress_message, files: r.files });
         this.renderMessages();
-        if (["completed", "failed", "cancelled"].includes(r.status)) { this.pollers.delete(att.report_id); return; }
+        if (["completed", "failed", "cancelled"].includes(r.status)) { this.pollers.delete(att.report_id!); return; }
       } catch { /* transient */ }
-      this.pollers.set(att.report_id, window.setTimeout(tick, Math.min(delay * 1.3, 6000)));
+      this.pollers.set(att.report_id!, window.setTimeout(tick, Math.min(delay * 1.3, 6000)));
     };
     this.pollers.set(att.report_id, window.setTimeout(tick, delay));
   }
@@ -578,6 +603,7 @@ export class PmijChatElement extends HTMLElement {
   }
 
   private renderAttachment(a: Attachment): HTMLElement {
+    if (a.kind === "pod_action") return this.renderPodAction(a);
     const box = document.createElement("div");
     box.className = "attachment";
     const pct = a.status === "completed" ? 100 : Math.max(0, Math.min(100, a.progress ?? 5));
@@ -596,6 +622,109 @@ export class PmijChatElement extends HTMLElement {
       box.appendChild(link);
     }
     return box;
+  }
+
+  /** Pod action button: click -> inline confirmation -> POST /pod-actions/{id}/execute {confirm: true}. */
+  private renderPodAction(a: Attachment): HTMLElement {
+    const id = a.id || "";
+    const box = document.createElement("div");
+    box.className = "attachment pod-action";
+    const multi = (a.pods?.length || 0) > 1;
+    const where = multi ? podsLabel(a.pods || []) : `Pod ${a.pod}`;
+    const title = a.title || `${a.label || a.function} on ${where}`;
+    const head = document.createElement("div");
+    head.innerHTML = `<strong>⚙️ ${escapeHtml(title)}</strong>`;
+    box.appendChild(head);
+    const note = document.createElement("div");
+    note.className = "pa-note";
+    // Volume buttons change one step per press and stay usable; other actions are single-use (per Pod).
+    const isDone = (s?: string) => s === "sent" || s === "dry_run";
+    const pending = multi ? (a.pods || []).filter((p) => a.repeatable || !isDone(a.results?.[p]?.status)) : [];
+    const done = multi ? pending.length === 0 : isDone(a.status) && !a.repeatable;
+    if (a.status === "sent") note.textContent = `Sent${a.executed_at ? ` at ${new Date(a.executed_at).toLocaleTimeString()}` : ""}.${a.wait ? ` Allow ${a.wait}, then retest.` : ""}`;
+    else if (a.status === "dry_run") note.textContent = a.message || "Dry run: nothing was sent to the KNX API.";
+    else if (a.status === "partial") note.textContent = `Sent to some Pods.${a.error ? ` ${a.error}` : ""}`;
+    else if (a.status === "failed") { note.textContent = a.error || "The action failed."; note.classList.add("err"); }
+    if (note.textContent) box.appendChild(note);
+    let chosen = new Set<string>();
+    if (multi) {
+      if (!this.podChoice.has(id)) this.podChoice.set(id, new Set(pending));
+      chosen = this.podChoice.get(id)!;
+      const list = document.createElement("div");
+      list.className = "pa-pods";
+      for (const p of a.pods || []) {
+        const r = a.results?.[p];
+        const label = document.createElement("label");
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = chosen.has(p) && pending.includes(p);
+        cb.disabled = !pending.includes(p) || this.runningActions.has(id);
+        cb.setAttribute("aria-label", `Pod ${p}`);
+        cb.addEventListener("change", () => { if (cb.checked) chosen.add(p); else chosen.delete(p); this.renderMessages(); });
+        label.appendChild(cb);
+        const text = document.createElement("span");
+        text.textContent = `${p}${r ? (isDone(r.status) ? " ✓" : r.status === "failed" ? " ✗" : "") : ""}`;
+        if (r) text.className = isDone(r.status) ? "ok" : r.status === "failed" ? "bad" : "";
+        if (r?.error) text.title = r.error;
+        label.appendChild(text);
+        list.appendChild(label);
+      }
+      box.appendChild(list);
+    }
+    if (done) return box;
+    const targets = multi ? pending.filter((p) => chosen.has(p)) : [];
+    const targetText = multi ? (targets.length === (a.pods || []).length ? podsLabel(targets) : `Pod${targets.length === 1 ? "" : "s"} ${targets.join(", ")}`) : where;
+
+    const row = document.createElement("div");
+    row.className = "pa-buttons";
+    const button = (label: string, cls: string, fn: () => void, disabled = false): void => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = cls;
+      b.textContent = label;
+      b.disabled = disabled;
+      b.addEventListener("click", fn);
+      row.appendChild(b);
+    };
+    if (this.runningActions.has(id)) {
+      button("Sending…", "pa-run", () => undefined, true);
+    } else if (this.confirming.has(id)) {
+      const q = document.createElement("div");
+      q.className = "pa-confirm";
+      q.setAttribute("role", "alert");
+      q.textContent = `${a.label || a.function} on ${targetText}? This affects the live station${multi ? "s" : ""}${a.function === "restart_pc" ? " and interrupts " + (multi ? "them" : "it") + " for about 5 minutes" : ""}.${a.warning ? ` ${a.warning}` : ""}`;
+      box.appendChild(q);
+      button("Confirm", "pa-run", () => void this.runPodAction(a, multi ? targets : undefined), multi && targets.length === 0);
+      button("Cancel", "pa-cancel", () => { this.confirming.delete(id); this.renderMessages(); });
+    } else {
+      const again = (a.status === "failed" || a.status === "partial") && !a.repeatable;
+      button(again ? "Try again" : (a.label || "Run"), "pa-run", () => { this.confirming.add(id); this.renderMessages(); },
+        multi && targets.length === 0);
+    }
+    box.appendChild(row);
+    return box;
+  }
+
+  private async runPodAction(a: Attachment, pods?: string[]): Promise<void> {
+    const id = a.id;
+    if (!id || this.runningActions.has(id)) return;
+    this.confirming.delete(id);
+    this.runningActions.add(id);
+    this.renderMessages();
+    try {
+      const body = pods ? { confirm: true, pods } : { confirm: true };
+      const r = await this.api(`${this.apiBase}/pod-actions/${encodeURIComponent(id)}/execute`, { method: "POST", body: JSON.stringify(body) });
+      Object.assign(a, r);
+      this.podChoice.delete(id);
+      this.els.live.textContent = a.status === "failed" ? `${a.label} failed` : `${a.label} sent to ${pods ? podsLabel(pods) : `Pod ${a.pod}`}`;
+    } catch (err: any) {
+      const specific = [403, 404, 409, 429].includes(err?.status) && err?.message;
+      Object.assign(a, { status: "failed", error: specific ? err.message : this.errorText(err) });
+    } finally {
+      this.runningActions.delete(id);
+      this.saveState();
+      this.renderMessages();
+    }
   }
 
   private async download(url: string, filename: string): Promise<void> {

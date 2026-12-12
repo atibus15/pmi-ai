@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/workers/tasks.py)
+#   Purpose   : Celery tasks: document indexing (with retries), report generation, schedule
+#               dispatch, retention, stuck-job recovery.
+#   Data flow : DF-4, DF-6, DF-7
+#   Input     : task arguments (ids)
+#   Output    : DB/object-storage updates
+#   Used by   : Celery worker; enqueued by API and Beat
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Celery tasks. Each task runs its async body on a fresh event loop with a NullPool engine."""
 
 from __future__ import annotations

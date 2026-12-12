@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/api/health.py)
+#   Purpose   : Liveness, readiness (database+pgvector+migration, Redis, object storage, MCP) and
+#               Prometheus /metrics.
+#   Data flow : DF-9
+#   Input     : -
+#   Output    : health JSON, metrics text
+#   Used by   : Docker healthchecks, NGINX, admin overview, Prometheus
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import asyncio

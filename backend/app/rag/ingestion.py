@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/rag/ingestion.py)
+#   Purpose   : Upload validation, duplicate detection, versioning, indexing
+#               (issues/chunks/embeddings, version activation), deletion and embedding backfill.
+#   Data flow : DF-4
+#   Input     : uploaded bytes / version id
+#   Output    : knowledge_* rows, indexed status
+#   Used by   : api/v1/knowledge.py, workers/tasks.py, bootstrap.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Knowledge document ingestion: upload validation, versioning, duplicate detection and indexing."""
 
 from __future__ import annotations

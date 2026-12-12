@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/models/conversation.py)
+#   Purpose   : Conversations, messages, message sources (citations), attachments (reports) and
+#               feedback.
+#   Data flow : DF-2
+#   Input     : chat runs, feedback
+#   Output    : conversations, messages, message_sources, message_attachments, feedback
+#   Used by   : services/chat.py, api/v1/conversations.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import uuid

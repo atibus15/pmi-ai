@@ -1,5 +1,15 @@
 # frozen_string_literal: true
 
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (integrations/ruby-on-rails/app/controllers/ai_chat_controller.rb)
+#   Purpose   : Rails gateway for chat: session auth, CSRF, CMS-side context authorization, JSON
+#               and SSE forwarding, conversations, feedback, config.
+#   Data flow : DF-2 (gateway), DF-1
+#   Input     : browser requests /ai/*
+#   Output    : proxied JSON / SSE
+#   Used by   : routes.rb
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 # Secure gateway between the browser widget and the PMIJ AI backend.
 #
 # * Uses the CMS's existing session authentication (`authenticate_user!` / `current_user`).
@@ -83,6 +93,24 @@ class AiChatController < ApplicationController
   def feedback
     _, body = ai.post("/api/v1/messages/#{uuid(:id)}/feedback", params.permit(:rating, :comment).to_h)
     render json: body, status: :created
+  end
+
+  # POST /ai/pod-actions/:id/execute  (Pod action button, after the user confirmed it in the widget)
+  # Only {confirm: true} and, for a button covering several Pods, the ticked Pods are forwarded: the
+  # function and the offered Pods come from the stored action in the AI service, which rejects Pods
+  # the action was not offered for and enforces the pod:control permission and conversation ownership.
+  POD_IDS = %w[1A 1B 2A 2B 3A 3B].freeze
+
+  def execute_pod_action
+    payload = { confirm: params[:confirm] == true }
+    if params.key?(:pods)
+      pods = Array(params[:pods]).map(&:to_s)
+      return render(json: { error: { message: "Invalid Pods" } }, status: :unprocessable_entity) \
+        if pods.empty? || pods.size > POD_IDS.size || !(pods - POD_IDS).empty?
+      payload[:pods] = pods.uniq
+    end
+    status, body = ai.post("/api/v1/pod-actions/#{uuid(:id)}/execute", payload)
+    render json: body, status: status
   end
 
   # GET /ai/assistant/config

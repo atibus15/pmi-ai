@@ -1,3 +1,12 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/security/spreadsheet.py)
+#   Purpose   : Spreadsheet formula-injection guard for Excel output.
+#   Data flow : DF-6
+#   Input     : cell values
+#   Output    : safe cell values
+#   Used by   : reporting/renderers.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Spreadsheet (CSV/Excel) formula injection protection."""
 
 from __future__ import annotations

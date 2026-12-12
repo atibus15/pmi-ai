@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/rag/retrieval.py)
+#   Purpose   : Hybrid retrieval: vector (HNSW) + full-text + exact error code, metadata filters,
+#               reciprocal rank fusion, optional rerank, relevance gate, retrieval logs.
+#   Data flow : DF-5
+#   Input     : query, filters
+#   Output    : ranked RetrievedChunk list with relevance verdicts
+#   Used by   : agents/tools.py, api/v1/knowledge.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Hybrid retrieval: vector + full-text + exact error code, metadata filters, RRF and optional reranking."""
 
 from __future__ import annotations

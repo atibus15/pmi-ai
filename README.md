@@ -72,12 +72,15 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
 
 Production refuses to start with default/short secrets, the mock LLM, mock embeddings, dev login
-or the mock CMS. Only NGINX publishes ports. See [docs/deployment.md](docs/deployment.md).
+or the mock CMS. Only NGINX publishes ports. **Step-by-step production guide** (prerequisites, `.env`,
+real CMS mapping, LLM choice, HTTPS, verification, Rails connection, go-live checklist, upgrades and
+rollback): [docs/deployment.md](docs/deployment.md).
 
 ## Documentation
 
 | Topic | Document |
 |---|---|
+| **Data flow diagrams (start here to understand the process)** | [docs/data-flow.md](docs/data-flow.md) |
 | Architecture & design decisions | [docs/architecture.md](docs/architecture.md) |
 | REST API & SSE events | [docs/api.md](docs/api.md) |
 | RAG knowledge engine | [docs/rag.md](docs/rag.md) |
@@ -88,7 +91,7 @@ or the mock CMS. Only NGINX publishes ports. See [docs/deployment.md](docs/deplo
 | Rails integration | [integrations/ruby-on-rails/README.md](integrations/ruby-on-rails/README.md) |
 | Configuration reference | [docs/configuration.md](docs/configuration.md) |
 | Security | [docs/security.md](docs/security.md) |
-| Deployment, backup & troubleshooting | [docs/deployment.md](docs/deployment.md) |
+| **Deployment guide (step by step)**, backup & troubleshooting | [docs/deployment.md](docs/deployment.md) |
 | Implementation status & test results | [docs/implementation-status.md](docs/implementation-status.md) |
 
 ## Repository layout

@@ -1,3 +1,12 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (e2e/conftest.py)
+#   Purpose   : Playwright fixtures: base URL and admin credentials.
+#   Data flow : tests (E2E)
+#   Input     : env
+#   Output    : fixtures
+#   Used by   : e2e tests
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 import os
 
 import pytest

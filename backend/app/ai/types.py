@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/ai/types.py)
+#   Purpose   : Provider-neutral LLM types: messages, tool calls/specs, responses, usage and the
+#               usage recorder.
+#   Data flow : DF-2, DF-6, DF-9
+#   Input     : -
+#   Output    : dataclasses
+#   Used by   : ai/gateway.py, ai/mock.py, agents
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import uuid

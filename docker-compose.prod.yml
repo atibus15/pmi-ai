@@ -56,6 +56,13 @@ services:
     restart: always
     logging: *logging
 
+  knx-mcp:
+    environment:
+      ENVIRONMENT: production
+      KNX_DRY_RUN: "false"
+    restart: always
+    logging: *logging
+
   postgres:
     restart: always
     logging: *logging

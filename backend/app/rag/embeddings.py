@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/rag/embeddings.py)
+#   Purpose   : Embedding providers (Sentence Transformers, default BAAI/bge-m3; hash mock),
+#               dimension validation and active-model registration.
+#   Data flow : DF-4 (embed step), DF-5 (query embedding)
+#   Input     : texts
+#   Output    : normalised vectors, EmbeddingModel row
+#   Used by   : rag/ingestion.py, rag/retrieval.py, bootstrap.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Embedding providers.
 
 * ``sentence_transformers`` - real models (default BAAI/bge-m3, 1024 dimensions).

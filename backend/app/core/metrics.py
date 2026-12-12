@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/core/metrics.py)
+#   Purpose   : Prometheus metric definitions (HTTP, LLM tokens/latency, tool calls, RAG queries,
+#               reports).
+#   Data flow : DF-9
+#   Input     : increments from API middleware, gateway, tool executor, retrieval, reports
+#   Output    : /metrics exposition
+#   Used by   : main.py, ai/gateway.py, agents/tools.py, rag/retrieval.py, reporting/service.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Prometheus metrics."""
 
 from prometheus_client import Counter, Histogram

@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/models/knowledge.py)
+#   Purpose   : Knowledge base tables: documents, versions, issues, chunks (with generated
+#               tsvector), per-model embeddings (dimensionless pgvector) and retrieval logs.
+#   Data flow : DF-4, DF-5
+#   Input     : parsed/chunked TXT documents, embeddings
+#   Output    : rows queried by hybrid retrieval
+#   Used by   : rag/ingestion.py, rag/retrieval.py, agents/tools.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import uuid

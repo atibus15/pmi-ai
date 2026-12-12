@@ -1,3 +1,14 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/ai/gateway.py)
+#   Purpose   : LiteLLM-based LLM gateway (OpenAI, Anthropic, Gemini, Ollama, OpenAI-compatible):
+#               streaming, tool calling, structured output, usage/cost, optional fallback;
+#               provider resolution from DB or env.
+#   Data flow : DF-2, DF-6
+#   Input     : LLMMessages, tools, schema
+#   Output    : LLMResponse (+ streamed deltas)
+#   Used by   : agents/orchestrator.py, reporting/service.py, api/v1/admin.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """LLM gateway built on LiteLLM.
 
 Supports OpenAI, Anthropic, Google Gemini, Ollama and OpenAI-compatible local inference servers with

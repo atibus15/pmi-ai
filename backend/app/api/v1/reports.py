@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/api/v1/reports.py)
+#   Purpose   : Report endpoints: create, list, status, cancel, retry, delete, authorized
+#               download; schedule CRUD and run-now.
+#   Data flow : DF-6, DF-7
+#   Input     : ReportSpec / schedule definitions
+#   Output    : report JSON, file downloads
+#   Used by   : admin Reports pages, widget attachments, Rails AiReportsController
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import uuid

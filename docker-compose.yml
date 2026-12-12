@@ -45,7 +45,13 @@ x-backend-env: &backend-env
   RERANKER_ENABLED: ${RERANKER_ENABLED:-false}
   MODEL_CACHE_DIR: /models
   MCP_SERVER_URL: http://mcp-server:8001/mcp
+  KNX_MCP_ENABLED: ${KNX_MCP_ENABLED:-false}
+  KNX_MCP_URL: http://knx-mcp:8002/mcp
+  KNX_MCP_SERVICE_TOKEN: ${KNX_MCP_SERVICE_TOKEN:-}
   REPORT_RETENTION_DAYS: ${REPORT_RETENTION_DAYS:-90}
+  SCENTXP_TIMEZONE: ${SCENTXP_TIMEZONE:-Asia/Tokyo}
+  SCENTXP_LOCATION: ${SCENTXP_LOCATION:-PMI-GINZA}
+  RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-300}
 
 x-backend: &backend
   image: ${IMAGE_PREFIX:-pmij-ai}/backend:${IMAGE_TAG:-latest}
@@ -199,8 +205,55 @@ services:
       CMS_BASE_URL: ${CMS_BASE_URL}
       CMS_ALLOWED_HOSTS: ${CMS_ALLOWED_HOSTS}
       CMS_API_KEY: ${CMS_API_KEY}
+      # Read by ${...} placeholders in mcp-server/config/cms_mapping.yaml (empty = mapping default).
+      CMS_NAME: ${CMS_NAME:-}
+      CMS_AUTH_TYPE: ${CMS_AUTH_TYPE:-}
+      CMS_AUTH_PARAM: ${CMS_AUTH_PARAM:-}
+      CMS_IS_MOCK: ${CMS_IS_MOCK:-}
+      # ScentXP session history cache (the CMS endpoint returns the full history on every call).
+      SESSIONS_CACHE_SECONDS: ${SESSIONS_CACHE_SECONDS:-600}
+      SESSIONS_CACHE_MAX_STALE_SECONDS: ${SESSIONS_CACHE_MAX_STALE_SECONDS:-3600}
+      SESSIONS_CACHE_FALLBACK_SECONDS: ${SESSIONS_CACHE_FALLBACK_SECONDS:-86400}
+      SESSIONS_CACHE_DIR: /cache
+      SCENTXP_LOCATION: ${SCENTXP_LOCATION:-PMI-GINZA}
       BACKEND_INTERNAL_URL: http://api:8000
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      - mcp-cache:/cache
+    networks: [backend, egress]
+
+  # KNX control MCP service (Pod reload/restart behind confirmation buttons). Separate from the
+  # read-only CMS MCP server on purpose: own service token, own assertion audience, closed allowlists.
+  # Opt-in: COMPOSE_PROFILES=knx (and KNX_MCP_ENABLED=true for the backend).
+  knx-mcp:
+    profiles: ["knx"]
+    image: ${IMAGE_PREFIX:-pmij-ai}/mcp-server:${IMAGE_TAG:-latest}
+    build:
+      context: ./mcp-server
+      target: runtime
+    command: ["python", "-m", "pmij_mcp.knx_server"]
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      KNX_MCP_PORT: "8002"
+      KNX_MCP_SERVICE_TOKEN: ${KNX_MCP_SERVICE_TOKEN}
+      MCP_USER_ASSERTION_SECRET: ${MCP_USER_ASSERTION_SECRET}
+      KNX_API_BASE_URL: ${KNX_API_BASE_URL:-}
+      KNX_ALLOWED_HOSTS: ${KNX_ALLOWED_HOSTS:-}
+      KNX_API_TOKEN: ${KNX_API_TOKEN:-}
+      KNX_DRY_RUN: ${KNX_DRY_RUN:-false}
+      KNX_COOLDOWN_SECONDS: ${KNX_COOLDOWN_SECONDS:-60}
+      KNX_STEP_COOLDOWN_SECONDS: ${KNX_STEP_COOLDOWN_SECONDS:-2}
+    healthcheck:  # the image's default check targets the CMS server port (8001)
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8002/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
@@ -302,6 +355,7 @@ volumes:
   redisdata: {}
   miniodata: {}
   model-cache: {}
+  mcp-cache: {}
   ollama-models: {}
   prometheus-data: {}
   grafana-data: {}

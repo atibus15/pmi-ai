@@ -1,3 +1,14 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (mcp-server/pmij_mcp/server.py)
+#   Purpose   : MCP server (SDK 2.x MCPServer, Streamable HTTP): 15 read-only CMS tools with user
+#               authorization, site scoping/post-filtering, timeouts, structured results and audit
+#               logs; health routes; app factory.
+#   Data flow : DF-3 (core)
+#   Input     : MCP tool calls + X-PMIJ-User-Assertion
+#   Output    : {data, meta} results / tool errors
+#   Used by   : backend MCP client
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """PMIJ MCP server: read-only CMS tools over Streamable HTTP (official MCP Python SDK / FastMCP).
 
 Every tool:
@@ -30,12 +41,17 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pmij_mcp.adapter import CmsAdapter, CmsError, CmsResult
 from pmij_mcp.auth import ToolAuthError, UserContext, decode_user_assertion
 from pmij_mcp.cms_config import ConfigProvider
+from pmij_mcp.session_cache import SessionCache
 from pydantic import Field
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 logging.basicConfig(stream=sys.stdout, level=os.environ.get("LOG_LEVEL", "INFO"), format="%(message)s")
 log = logging.getLogger("pmij_mcp")
+# httpx logs every request URL at INFO; with query-string auth (?api_key=...) that would put the CMS
+# key in the logs. Keep the HTTP client loggers at WARNING whatever LOG_LEVEL is.
+for _name in ("httpx", "httpcore"):
+    logging.getLogger(_name).setLevel(logging.WARNING)
 
 TOOL_TIMEOUT = float(os.environ.get("MCP_TOOL_TIMEOUT_SECONDS", "20"))
 CONFIG = ConfigProvider(
@@ -452,6 +468,139 @@ async def get_historical_metrics(
         return {"data": res.data, "meta": _meta(res, window={"start": s, "end": e})}
 
     return await _run(ctx, "get_historical_metrics", P_READ, args, body)
+
+
+# ---------------------------------------------------------------------------------- ScentXP sessions
+PODS = ("1A", "1B", "2A", "2B", "3A", "3B")
+PodId = Literal["1A", "1B", "2A", "2B", "3A", "3B"]
+# The CMS does not send a location per session yet: every session belongs to this location (one store
+# today). A location sent by the CMS later takes precedence. It is also the site checked for access.
+SCENTXP_LOCATION = os.environ.get("SCENTXP_LOCATION", "PMI-GINZA").strip() or "PMI-GINZA"
+# Memory + file cache with stale-while-revalidate (see session_cache.py for the freshness settings).
+SESSION_CACHE = SessionCache()
+# Step objects carrying a product (SKU); only the English product name is kept.
+_SKU_KINDS = ("viewed_sku", "zyn_sku", "recommended_sku", "alternate_sku", "popular_sku")
+_STATE_ALIASES = {"flavour_selection": "flavor_selection"}  # the CMS sends both spellings
+
+
+async def _all_sessions(adapter: CmsAdapter) -> tuple[list[dict[str, Any]], bool, dict[str, Any]]:
+    """Full session history (the CMS has no filters or paging yet), slimmed once and cached: the CMS is
+    called at most once per freshness window, not per tool call."""
+
+    async def fetch() -> tuple[list[dict[str, Any]], bool]:
+        res = await adapter.call("list_table_sessions")
+        return [_session_row(r) for r in (res.data or []) if isinstance(r, dict)], res.is_mock
+
+    entry, info = await SESSION_CACHE.get(adapter.config.connection.base_url, fetch)
+    return entry.rows, entry.is_mock, info
+
+
+def _label(obj: Any, key: str = "label") -> str | None:
+    return obj.get(key) if isinstance(obj, dict) and obj.get(key) not in (None, "") else None
+
+
+def _slim_step(step: dict[str, Any]) -> dict[str, Any]:
+    """One journey step with readable labels only (ids, timestamps duplicates and signed URLs dropped)."""
+    state = step.get("table_state")
+    out: dict[str, Any] = {
+        "state": _STATE_ALIASES.get(state, state),
+        "at": step.get("created_at"),
+        "category": _label(step.get("puck_info")),
+        "flavor": _label(step.get("info_content")),
+        "sub_flavor": _label(step.get("sub_content")),
+        "sub_category": _label(step.get("sub_category"), "name"),
+        "intensity": step.get("intensity") or None,
+        "language": step.get("action") if state == "language_selection" and step.get("action") else None,
+    }
+    skus = {k.removesuffix("_sku"): _label(step.get(k), "en_name") for k in _SKU_KINDS if _label(step.get(k), "en_name")}
+    if skus:
+        out["skus"] = skus
+    return {k: v for k, v in out.items() if v is not None}
+
+
+def _session_row(raw: dict[str, Any]) -> dict[str, Any]:
+    """Slim, cacheable session row (canonical fields + slim steps)."""
+    row = {
+        "id": raw.get("id"),
+        "location": raw.get("location") or None,  # filled with SCENTXP_LOCATION when served
+        "pod": f"{raw.get('table_id') or ''}{raw.get('table_type') or ''}".upper(),
+        "pod_type": raw.get("pod_type"),
+        "state": raw.get("state"),
+        "language": raw.get("language"),
+        "started_at": raw.get("started_at"),
+        "updated_at": raw.get("updated_at"),
+        "steps_count": raw.get("steps_count"),
+    }
+    row["steps"] = [_slim_step(s) for s in (raw.get("steps") or []) if isinstance(s, dict)]
+    return row
+
+
+@mcp.tool(description=(
+    "List ScentXP application sessions (one customer journey on a Pod: category, flavour, intensity, scent "
+    "release, product recommendations) in a date window, optionally filtered by location (e.g. PMI-GINZA), Pods "
+    "(1A-3B), pod_type and session state. Raw records for the report engine; use include_steps for the journey "
+    "steps."))
+async def list_table_sessions(
+    ctx: Context,
+    start: IsoDate = None,
+    end: IsoDate = None,
+    location: Annotated[str | None, Field(default=None, pattern=r"^[A-Za-z0-9_.:\-]{1,64}$",
+                                          description="Location (site), e.g. PMI-GINZA")] = None,
+    pods: Annotated[list[PodId] | None, Field(default=None, max_length=6, description="Pods, e.g. [\"3B\"]")] = None,
+    pod_type: Annotated[str | None, Field(default=None, pattern=r"^[A-Za-z][A-Za-z ]{0,31}$")] = None,
+    state: Literal["completed", "incomplete"] | None = None,
+    include_steps: bool = False,
+    limit: Annotated[int, Field(default=500, ge=1, le=20000)] = 500,
+) -> dict[str, Any]:
+    args = {"start": start, "end": end, "location": location, "pods": pods, "pod_type": pod_type, "state": state,
+            "include_steps": include_steps, "limit": limit}
+
+    async def body(user: UserContext) -> dict[str, Any]:
+        if location:
+            user.require_site(location)  # same site permission as the other CMS tools
+        elif user.restricted and not user.can_access_site(SCENTXP_LOCATION):
+            raise ToolError(f"forbidden: no access to the ScentXP location {SCENTXP_LOCATION}")
+        s, e = _window(start, end, default_days=7)
+        s_dt, e_dt = datetime.fromisoformat(s), datetime.fromisoformat(e)
+        adapter = await _adapter()
+        cached_rows, is_mock, cache_info = await _all_sessions(adapter)
+        wanted = set(pods or [])
+        selected: list[dict[str, Any]] = []
+        skipped_bad_time = 0
+        for cached in cached_rows:
+            try:
+                started = _parse_date(str(cached.get("started_at") or ""), datetime.min.replace(tzinfo=UTC))
+            except ToolError:
+                skipped_bad_time += 1
+                continue
+            if not (s_dt <= started < e_dt):
+                continue
+            row = {k: v for k, v in cached.items() if include_steps or k != "steps"}
+            row["location"] = row.get("location") or SCENTXP_LOCATION
+            if location and str(row["location"]).lower() != location.lower():
+                continue
+            if not user.can_access_site(row["location"]):  # defence in depth for site-scoped users
+                continue
+            if wanted and row["pod"] not in wanted:
+                continue
+            if pod_type and str(row["pod_type"] or "").lower() != pod_type.lower():
+                continue
+            if state and row["state"] != state:
+                continue
+            selected.append(row)
+        selected.sort(key=lambda r: str(r["started_at"]))
+        truncated = len(selected) > limit
+        meta = _meta(window={"start": s, "end": e}, mock_data=is_mock, truncated=truncated,
+                     total_in_window=len(selected), returned=min(len(selected), limit), pods=list(PODS),
+                     default_location=SCENTXP_LOCATION,
+                     time_note="started_at keeps the CMS offset; step times ('at') are UTC", cache=cache_info)
+        if skipped_bad_time:
+            meta["skipped_unparseable"] = skipped_bad_time
+        if is_mock:
+            meta["notice"] = "MOCK DATA - synthetic records from the development mock CMS"
+        return {"data": selected[:limit], "meta": meta}
+
+    return await _run(ctx, "list_table_sessions", P_READ, args, body)
 
 
 # ------------------------------------------------------------------------------------------------- app

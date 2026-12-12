@@ -1,3 +1,12 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/reporting/charts.py)
+#   Purpose   : Charts: interactive Plotly for HTML reports, static SVG for PDF.
+#   Data flow : DF-6 (render step)
+#   Input     : analysis dict
+#   Output    : HTML/SVG fragments
+#   Used by   : reporting/renderers.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Charts.
 
 * Interactive charts for HTML reports are rendered with Plotly.

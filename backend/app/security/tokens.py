@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/security/tokens.py)
+#   Purpose   : JWT handling: local access tokens, verification of Rails user assertions, and
+#               signing of MCP user assertions.
+#   Data flow : DF-1, DF-3
+#   Input     : Bearer tokens, user identity
+#   Output    : verified claims / signed assertions
+#   Used by   : services/auth.py, api/v1/auth.py, mcp/client.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """JWT handling.
 
 Three token types are used:
@@ -111,13 +121,14 @@ def peek_issuer(token: str) -> str | None:
 
 
 def create_mcp_user_assertion(
-    *, user_id: str, roles: list[str], site_ids: list[str] | None, permissions: list[str], request_id: str | None
+    *, user_id: str, roles: list[str], site_ids: list[str] | None, permissions: list[str], request_id: str | None,
+    audience: str = "pmij-mcp-server",
 ) -> str:
     s = get_settings()
     now = int(time.time())
     payload = {
         "iss": "pmij-ai-backend",
-        "aud": "pmij-mcp-server",
+        "aud": audience,
         "sub": user_id,
         "iat": now,
         "exp": now + 120,

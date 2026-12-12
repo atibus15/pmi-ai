@@ -1,3 +1,15 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/bootstrap.py)
+#   Purpose   : One-shot initialisation run by the `migrate` service after Alembic: seeds
+#               permissions/roles/admin, report templates, activates the embedding model,
+#               backfills embeddings and (dev only) ingests knowledge/samples.
+#   Data flow : DF-0, DF-4
+#   Input     : .env settings, knowledge/samples/*.txt
+#   Output    : rows in users/roles/permissions/report_templates/embedding_models, indexed sample
+#               documents
+#   Used by   : `migrate` service command; tests (conftest)
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Idempotent bootstrap run by the ``migrate`` service after ``alembic upgrade head``.
 
 * seeds permissions, system roles and the bootstrap admin user,
@@ -30,10 +42,12 @@ async def seed_rbac() -> None:
     s = get_settings()
     async with worker_session() as db:
         perms = {p.code: p for p in (await db.execute(select(Permission))).scalars()}
+        new_codes: set[str] = set()
         for code, desc in PERMISSION_DESCRIPTIONS.items():
             if code not in perms:
                 perms[code] = Permission(code=code, description=desc)
                 db.add(perms[code])
+                new_codes.add(code)
         await db.flush()
         for name, (desc, codes) in DEFAULT_ROLES.items():
             role = (await db.execute(select(Role).where(Role.name == name))).scalar_one_or_none()
@@ -42,6 +56,11 @@ async def seed_rbac() -> None:
                 db.add(role)
             elif name == "admin":
                 role.permissions = list(perms.values())  # admin always has every permission
+            elif new_codes & set(codes):
+                # A permission introduced by an upgrade joins the system roles that list it by default.
+                # Only newly created codes are added, so permissions an admin removed stay removed.
+                await db.refresh(role, attribute_names=["permissions"])
+                role.permissions = [*role.permissions, *(perms[c] for c in sorted(new_codes & set(codes)))]
         await db.flush()
         admin_role = (await db.execute(select(Role).where(Role.name == "admin"))).scalar_one()
         email = s.bootstrap_admin_email.lower()

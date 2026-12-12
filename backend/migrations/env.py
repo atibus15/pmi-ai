@@ -1,3 +1,12 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/migrations/env.py)
+#   Purpose   : Alembic environment: binds the sync database URL and the ORM metadata.
+#   Data flow : DF-0
+#   Input     : DATABASE_URL
+#   Output    : migration context
+#   Used by   : `alembic upgrade head` in the migrate service
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 from alembic import context

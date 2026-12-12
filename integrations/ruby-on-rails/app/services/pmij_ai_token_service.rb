@@ -1,5 +1,15 @@
 # frozen_string_literal: true
 
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (integrations/ruby-on-rails/app/services/pmij_ai_token_service.rb)
+#   Purpose   : Issues 60-second HS256 user assertions (user, mapped roles, permitted sites)
+#               trusted by the AI backend.
+#   Data flow : DF-1
+#   Input     : current_user
+#   Output    : signed JWT
+#   Used by   : PmijAiService
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 require "jwt"
 require "securerandom"
 

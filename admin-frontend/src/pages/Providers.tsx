@@ -1,6 +1,16 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (admin-frontend/src/pages/Providers.tsx)
+//   Purpose   : AI provider configuration/test and AI usage, latency and agent-execution
+//               statistics.
+//   Data flow : DF-8, DF-9
+//   Input     : provider settings
+//   Output    : saved providers, statistics
+//   Used by   : App.tsx
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 import { useState } from "react";
 import { api, fmt } from "../api";
-import { Badge, Bar, Empty, ErrorBox, Json, Modal, Notice, PageHeader, Stat, useAsync } from "../ui";
+import { attempt, Badge, Bar, Empty, ErrorBox, Json, Modal, Notice, PageHeader, Stat, useAsync } from "../ui";
 
 const BLANK = { name: "", provider: "openai", model: "", base_url: "", api_key_env_var: "OPENAI_API_KEY", temperature: 0.1, max_tokens: 1500, is_default: false, is_enabled: true };
 
@@ -31,10 +41,10 @@ export function ProvidersPage() {
     <>
       <PageHeader title="AI providers" subtitle="LiteLLM providers and models. API keys are referenced by environment variable name only."
         actions={<>
-          <button className="btn-secondary" onClick={async () => setTest(await api("/api/v1/admin/providers/test", { method: "POST" }))}>Test active provider</button>
-          <button className="btn-primary" onClick={() => setForm({ ...BLANK })}>Add provider</button>
+          <button className="btn-secondary" onClick={attempt(async () => setTest(await api("/api/v1/admin/providers/test", { method: "POST" })), setErr)}>Test active provider</button>
+          <button className="btn-primary" onClick={() => { setErr(null); setForm({ ...BLANK }); }}>Add provider</button>
         </>} />
-      <ErrorBox error={error} />
+      <ErrorBox error={error || (form ? null : err)} />
       <Notice text={notice} onClose={() => setNotice(null)} />
       {env && (
         <div className="card mb-4 text-sm">
@@ -58,13 +68,13 @@ export function ProvidersPage() {
                 <td><Badge value={p.is_enabled ? "enabled" : "disabled"} /></td>
                 <td className="whitespace-nowrap text-xs">
                   <button className="mr-3 text-brand hover:underline" onClick={() => setForm({ ...p, base_url: p.base_url ?? "", api_key_env_var: p.api_key_env_var ?? "" })}>Edit</button>
-                  <button className="text-red-600 hover:underline" onClick={async () => { if (confirm("Delete provider?")) { await api(`/api/v1/admin/providers/${p.id}`, { method: "DELETE" }); void reload(); } }}>Delete</button>
+                  <button className="text-red-600 hover:underline" onClick={attempt(async () => { if (confirm("Delete provider?")) { await api(`/api/v1/admin/providers/${p.id}`, { method: "DELETE" }); void reload(); } }, setErr)}>Delete</button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {data && !data.providers.length && <Empty text="No providers configured; the environment default is used." />}
+        {data && !data.providers?.length && <Empty text="No providers configured; the environment default is used." />}
       </div>
       {form && (
         <Modal title={form.id ? "Edit provider" : "Add provider"} onClose={() => setForm(null)}>

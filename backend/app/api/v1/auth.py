@@ -1,3 +1,12 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/api/v1/auth.py)
+#   Purpose   : Auth endpoints: local login, /auth/me, dev-only demo token.
+#   Data flow : DF-1
+#   Input     : credentials / persona
+#   Output    : access tokens, identity
+#   Used by   : admin dashboard, demo page
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 from typing import Any
@@ -67,8 +76,9 @@ DEV_PERSONAS: dict[str, tuple[str, str, list[str] | None]] = {
     "admin": ("demo.admin@pmij.local", "admin", None),
     "operator": ("demo.operator@pmij.local", "operator", None),
     "support": ("demo.support@pmij.local", "support", None),
-    "viewer": ("demo.viewer@pmij.local", "viewer", ["SITE-01"]),
-    "site-restricted": ("demo.north@pmij.local", "operator", ["SITE-01", "SITE-02"]),
+    # PMI-GINZA is the only location for now (SCENTXP_LOCATION).
+    "viewer": ("demo.viewer@pmij.local", "viewer", ["PMI-GINZA"]),
+    "site-restricted": ("demo.north@pmij.local", "operator", ["PMI-GINZA"]),
 }
 
 

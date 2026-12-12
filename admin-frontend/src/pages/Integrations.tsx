@@ -1,6 +1,16 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (admin-frontend/src/pages/Integrations.tsx)
+//   Purpose   : CMS connection mapping editor/test and MCP tool discovery, testing and execution
+//               log.
+//   Data flow : DF-3, DF-8
+//   Input     : mapping JSON, tool args
+//   Output    : saved config, tool results
+//   Used by   : App.tsx
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 import { useState } from "react";
 import { api, fmt } from "../api";
-import { Badge, Empty, ErrorBox, Json, Modal, Notice, PageHeader, useAsync } from "../ui";
+import { attempt, Badge, Empty, ErrorBox, Json, Modal, Notice, PageHeader, useAsync } from "../ui";
 
 const EMPTY_CONN = {
   name: "rails-cms", base_url: "https://cms.example.com", auth_type: "api_key", auth_header: "X-API-Key",
@@ -32,7 +42,7 @@ export function CmsPage() {
     <>
       <PageHeader title="CMS connection" subtitle="Endpoint and response-field mappings used by the MCP server (read-only operations only)"
         actions={<>
-          <button className="btn-secondary" onClick={async () => setTest(await api("/api/v1/admin/cms/test", { method: "POST" }))}>Test connection</button>
+          <button className="btn-secondary" onClick={attempt(async () => setTest(await api("/api/v1/admin/cms/test", { method: "POST" })), setErr)}>Test connection</button>
           <button className="btn-primary" onClick={() => setEditing(JSON.stringify(EMPTY_CONN, null, 2))}>New connection</button>
         </>} />
       <ErrorBox error={error || err} />
@@ -61,13 +71,13 @@ export function CmsPage() {
                 <td className="text-xs">{fmt.date(c.updated_at)}</td>
                 <td className="whitespace-nowrap text-xs">
                   <button className="mr-3 text-brand hover:underline" onClick={() => { const { id: _id, secret_configured: _s, updated_at: _u, is_mock: _m, ...rest } = c; setEditing(JSON.stringify(rest, null, 2)); }}>Edit</button>
-                  <button className="text-red-600 hover:underline" onClick={async () => { if (confirm(`Delete ${c.name}?`)) { await api(`/api/v1/admin/cms/connections/${encodeURIComponent(c.name)}`, { method: "DELETE" }); void reload(); } }}>Delete</button>
+                  <button className="text-red-600 hover:underline" onClick={attempt(async () => { if (confirm(`Delete ${c.name}?`)) { await api(`/api/v1/admin/cms/connections/${encodeURIComponent(c.name)}`, { method: "DELETE" }); void reload(); } }, setErr)}>Delete</button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {data && !data.connections.length && <Empty text="No dashboard-managed connection. The MCP server is using its YAML mapping." />}
+        {data && !data.connections?.length && <Empty text="No dashboard-managed connection. The MCP server is using its YAML mapping." />}
       </div>
       {editing !== null && (
         <Modal title="CMS connection (JSON)" onClose={() => setEditing(null)}>

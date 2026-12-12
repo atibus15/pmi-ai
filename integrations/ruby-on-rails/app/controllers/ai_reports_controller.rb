@@ -1,5 +1,15 @@
 # frozen_string_literal: true
 
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (integrations/ruby-on-rails/app/controllers/ai_reports_controller.rb)
+#   Purpose   : Rails gateway for reports: list, create, status, cancel and authorized streamed
+#               downloads.
+#   Data flow : DF-6 (gateway)
+#   Input     : browser requests /ai/reports*
+#   Output    : proxied JSON / files
+#   Used by   : routes.rb
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 # Report status, creation and authorized downloads through the Rails gateway.
 # The AI backend enforces report ownership; Rails adds its own session check and never exposes
 # object-storage URLs - files are streamed through this controller.

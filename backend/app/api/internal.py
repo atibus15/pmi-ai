@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/api/internal.py)
+#   Purpose   : Internal endpoint serving the dashboard-managed CMS mapping to the MCP server
+#               (internal token; not routed by NGINX).
+#   Data flow : DF-8 -> DF-3
+#   Input     : X-Internal-Token
+#   Output    : CMS config in MCP mapping format
+#   Used by   : mcp-server ConfigProvider
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Internal service-to-service endpoints (not routed by NGINX)."""
 
 from __future__ import annotations

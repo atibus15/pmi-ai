@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/reporting/spec.py)
+#   Purpose   : Validated ReportSpec (types, period, sites, formats, SLA) and natural-language
+#               spec extraction heuristics.
+#   Data flow : DF-6 (specification step)
+#   Input     : form JSON or chat text
+#   Output    : ReportSpec
+#   Used by   : api/v1/reports.py, agents, workers/scheduling.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Validated report specification + natural-language extraction heuristics."""
 
 from __future__ import annotations
@@ -24,6 +34,7 @@ class ReportType(StrEnum):
     SITE_PERFORMANCE = "site_performance"
     ROOT_CAUSE = "root_cause"
     CUSTOM = "custom"
+    SCENTXP_SESSIONS = "scentxp_sessions"  # ScentXP customer sessions (usage, funnel, flavours) per Pod
 
 
 REPORT_TITLES = {
@@ -38,7 +49,9 @@ REPORT_TITLES = {
     ReportType.SITE_PERFORMANCE: "Site Performance Report",
     ReportType.ROOT_CAUSE: "Root Cause Analysis Report",
     ReportType.CUSTOM: "Custom Operations Report",
+    ReportType.SCENTXP_SESSIONS: "ScentXP Session Report",
 }
+PODS = ("1A", "1B", "2A", "2B", "3A", "3B")
 
 Format = Literal["pdf", "xlsx", "html"]
 _ID_RE = re.compile(r"^[A-Za-z0-9_.:\-]{1,64}$")
@@ -51,6 +64,8 @@ class ReportSpec(BaseModel):
     period_end: date  # inclusive
     site_ids: list[str] = Field(default_factory=list, max_length=50)
     device_ids: list[str] = Field(default_factory=list, max_length=200)
+    # ScentXP session reports: Pods to include (empty = all Pods).
+    pods: list[str] = Field(default_factory=list, max_length=6)
     formats: list[Format] = Field(default_factory=lambda: cast(list[Format], ["pdf", "xlsx"]), min_length=1, max_length=3)
     compare_previous: bool = True
     sla_target: float = Field(default=99.0, ge=50, le=100)
@@ -64,6 +79,15 @@ class ReportSpec(BaseModel):
             if not _ID_RE.match(v):
                 raise ValueError(f"invalid identifier: {v!r}")
         return list(dict.fromkeys(values))
+
+    @field_validator("pods")
+    @classmethod
+    def _pods(cls, values: list[str]) -> list[str]:
+        out = [str(v).upper().removeprefix("POD").strip() for v in values]
+        for v in out:
+            if v not in PODS:
+                raise ValueError(f"unknown Pod {v!r}; use 1A, 1B, 2A, 2B, 3A or 3B")
+        return [p for p in PODS if p in out]
 
     @field_validator("formats")
     @classmethod
@@ -98,6 +122,8 @@ class ReportSpec(BaseModel):
 
 # ----------------------------------------------------------------------------------- NL heuristics
 _TYPE_RULES: list[tuple[str, ReportType]] = [
+    (r"scent ?xp|\bsessions?\b|flavou?rs?|fire rate|\bfired\b|scent release|customer journey|\bfunnel\b",
+     ReportType.SCENTXP_SESSIONS),
     (r"\bsla\b|service level", ReportType.SLA_COMPLIANCE),
     (r"root[- ]cause|\brca\b", ReportType.ROOT_CAUSE),
     (r"recurring|repeat(ed|ing)? (issue|incident|fault)", ReportType.RECURRING_ISSUES),
@@ -165,6 +191,10 @@ def heuristic_report_spec(text: str, *, context_site: str | None = None, context
         formats.append("xlsx")
     if "html" in t or "web page" in t:
         formats.append("html")
+    pods: list[str] = []
+    if report_type == ReportType.SCENTXP_SESSIONS and not re.search(r"\b(all|every|each)\s+(?:of\s+)?(?:the\s+)?pods?\b", t):
+        found = {m.upper() for m in re.findall(r"(?<![A-Za-z0-9])(?:pod\s*)?([1-3][ab])(?![A-Za-z0-9])", text, re.IGNORECASE)}
+        pods = [p for p in PODS if p in found]
     sites = re.findall(r"\bSITE-\d{2,4}\b", text, re.IGNORECASE)
     devices = re.findall(r"\bDEV-\d{3,6}\b", text, re.IGNORECASE)
     if not sites and context_site and re.search(r"this site|current site|here", t):
@@ -179,6 +209,7 @@ def heuristic_report_spec(text: str, *, context_site: str | None = None, context
         period_end=end,
         site_ids=[s.upper() for s in sites],
         device_ids=[d.upper() for d in devices],
+        pods=pods,
         formats=formats or ["pdf", "xlsx"],  # type: ignore[arg-type]
         sla_target=min(max(sla_target, 50.0), 100.0),
     )

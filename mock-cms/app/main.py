@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (mock-cms/app/main.py)
+#   Purpose   : Mock CMS JSON API (dev/test only) with API-key auth, pagination and filters,
+#               mirroring the expected Rails CMS endpoints.
+#   Data flow : DF-3 (dev CMS)
+#   Input     : HTTP GET from the MCP adapter
+#   Output    : CMS-shaped JSON with _mock flags
+#   Used by   : mcp-server adapter in development
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Mock PMIJ CMS JSON API.
 
 A development/test stand-in for the Ruby on Rails CMS. Every response is flagged as mock data
@@ -40,8 +50,10 @@ async def mock_header(request: Request, call_next: Any) -> Any:
     return response
 
 
-def require_key(x_api_key: str | None = Header(default=None)) -> None:
-    if not x_api_key or not hmac.compare_digest(x_api_key, API_KEY):
+def require_key(x_api_key: str | None = Header(default=None), api_key: str | None = None) -> None:
+    # Header (X-API-Key) or query string (?api_key=, like the real PMIJ CMS API).
+    key = x_api_key or api_key
+    if not key or not hmac.compare_digest(key, API_KEY):
         raise HTTPException(status_code=401, detail="invalid api key")
 
 

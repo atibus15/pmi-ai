@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/api/v1/knowledge.py)
+#   Purpose   : Knowledge endpoints: multi-file TXT upload, document list/detail, reindex, delete,
+#               retrieval testing, issue lookup.
+#   Data flow : DF-4, DF-5
+#   Input     : multipart files, search queries
+#   Output    : upload results, documents, search results with relevance
+#   Used by   : admin Knowledge page
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import uuid

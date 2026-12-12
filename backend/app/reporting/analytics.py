@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/reporting/analytics.py)
+#   Purpose   : Authoritative Pandas metrics: availability, uptime/downtime, incidents, resolution
+#               rate, MTTR, MTBF, SLA compliance, comparisons, recurring issues, findings.
+#   Data flow : DF-6 (analytics step)
+#   Input     : PeriodData
+#   Output    : Kpis / Analysis
+#   Used by   : reporting/service.py, agents/tools.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Authoritative report metrics computed with Pandas (never by the LLM).
 
 Formulas

@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/tests/unit/test_rag_parsing.py)
+#   Purpose   : Verifies TXT parsing, error-code extraction, issue-aware chunking and hash
+#               embeddings.
+#   Data flow : tests for DF-4
+#   Input     : sample texts
+#   Output    : assertions
+#   Used by   : pytest
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import math

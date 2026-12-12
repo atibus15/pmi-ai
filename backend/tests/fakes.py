@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/tests/fakes.py)
+#   Purpose   : Deterministic fakes: MCP client with site enforcement and synthetic CMS data; in-
+#               memory object storage.
+#   Data flow : tests for DF-3, DF-6
+#   Input     : -
+#   Output    : fake tool results / stored bytes
+#   Used by   : tests/conftest.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Deterministic test doubles: MCP client (with site enforcement) and object storage."""
 
 from __future__ import annotations

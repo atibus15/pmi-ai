@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/api/deps.py)
+#   Purpose   : FastAPI dependencies: DB session, current Principal (authentication + per-user
+#               rate limit), permission guards, internal-token check.
+#   Data flow : DF-1
+#   Input     : request headers
+#   Output    : DB session, Principal
+#   Used by   : all routers
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import hmac

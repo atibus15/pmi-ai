@@ -1,0 +1,31 @@
+PMIJ Support Matrix v1 (TouchMedia, Ginza) - Operating system
+Split by category from PMIJ-Support-Matrix-v1.txt (matrix_version 1.0.0, prepared 2026-09-17,
+status: review_ready_not_deployed). Sources: support SOW Annex A-D (working document; SLA commercial
+terms proposed, not activated) and call notes of 2026-09-17. Related files: PMIJ-Support-Matrix-v1-*.txt
+(hardware, software, scentxp, operating-system, general).
+This preamble is not indexed. Each block below is one knowledge issue in the structured format.
+Location rule: every issue applies to all Pods (1A, 1B, 2A, 2B, 3A, 3B) unless its PRODUCT line names a
+specific Pod. Location-specific entries are used only when the report names that Pod.
+
+ISSUE_ID: TM-DESKTOP-VISIBLE
+TITLE: Unexpected desktop or browser
+CATEGORY: operating-system
+PRODUCT: TouchMedia station (Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- The station shows the operating system desktop or a browser window instead of the application.
+- Priority guidance: P2/P3 depending on impact.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. Do not state or guess a cause.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting unexpected desktop or browser. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+Steps are conditional, not a mandatory reset script: skip checks already completed, preserve evidence before recovery where practical, and stop once resolved or unsafe.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields.
+2. Reload (store, or support with the action button): Press Reload once, or use the "Reload app" button under the assistant's answer (users with Pod control permission; it asks for confirmation, then sends reload_app for the named Pod through the KNX MCP service), once. Allow full application loading, approximately one minute, then retest.
+3. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): Review startup and application state; investigate recurrence.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17

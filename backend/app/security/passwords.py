@@ -1,3 +1,12 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/security/passwords.py)
+#   Purpose   : Argon2 password hashing/verification and password strength rules for local users.
+#   Data flow : DF-1
+#   Input     : plain passwords
+#   Output    : hashes / verification result
+#   Used by   : services/auth.py, api/v1/admin.py, bootstrap.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import re

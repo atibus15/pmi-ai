@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/security/sanitization.py)
+#   Purpose   : Prompt-injection defence: normalises, detects and neutralises instruction-like
+#               text and wraps untrusted data in <untrusted_data> blocks.
+#   Data flow : DF-2, DF-4, DF-5
+#   Input     : user text, documents, CMS/tool results
+#   Output    : safe strings for the LLM, injection flags
+#   Used by   : agents/orchestrator.py, rag/ingestion.py, services/chat.py, reporting/service.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Untrusted-content handling and prompt injection defence.
 
 CMS responses, TXT documents and tool results are *data*. They are wrapped in explicit

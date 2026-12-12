@@ -1,3 +1,12 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (admin-frontend/src/pages/Overview.tsx)
+//   Purpose   : System health and 24-hour activity overview.
+//   Data flow : DF-9
+//   Input     : /admin/overview
+//   Output    : dashboard view
+//   Used by   : App.tsx
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 import { api, fmt } from "../api";
 import { Badge, ErrorBox, PageHeader, Stat, useAsync } from "../ui";
 

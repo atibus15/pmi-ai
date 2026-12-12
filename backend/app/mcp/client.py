@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/mcp/client.py)
+#   Purpose   : MCP 2.x client over Streamable HTTP: tool discovery (cached) and tool calls
+#               carrying the service token and a signed user assertion; maps tool errors to codes.
+#   Data flow : DF-3
+#   Input     : tool name, arguments, Principal
+#   Output    : structured tool results / McpToolError
+#   Used by   : agents/tools.py, services/chat.py, reporting/collector.py, workers/tasks.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """MCP client (official Python SDK, Streamable HTTP transport).
 
 Each call opens a short-lived session to the stateless MCP server, authenticating with the service
@@ -36,6 +46,7 @@ CMS_TOOL_NAMES = (
     "get_system_health",
     "get_availability_metrics",
     "get_historical_metrics",
+    "list_table_sessions",  # ScentXP sessions: report engine / analytics only, not an LLM tool
 )
 
 
@@ -59,7 +70,8 @@ class McpClientProtocol(Protocol):
 
 
 _ERROR_CODE_RE = re.compile(
-    r"\b(forbidden|not_found|timeout|invalid_argument|host_not_allowed|cms_auth_error|cms_error)\s*:", re.IGNORECASE
+    r"\b(forbidden|not_found|timeout|invalid_argument|host_not_allowed|cms_auth_error|cms_error|not_configured|"
+    r"rate_limited|unavailable|knx_error)\s*:", re.IGNORECASE
 )
 
 
@@ -75,6 +87,8 @@ def _error_code(message: str) -> str:
 
 class McpClient:
     _tools_cache: tuple[float, list[McpToolInfo]] | None = None
+    audience = "pmij-mcp-server"
+    allowed_tools: tuple[str, ...] = CMS_TOOL_NAMES
 
     def __init__(self, url: str | None = None, timeout: float | None = None) -> None:
         s = get_settings()
@@ -91,6 +105,7 @@ class McpClient:
                 site_ids=principal.site_list(),
                 permissions=sorted(principal.permissions),
                 request_id=request_id_var.get(),
+                audience=self.audience,
             )
         rid = request_id_var.get()
         if rid:
@@ -126,7 +141,7 @@ class McpClient:
         return tools
 
     async def call_tool(self, name: str, arguments: dict[str, Any], principal: Principal) -> dict[str, Any]:
-        if name not in CMS_TOOL_NAMES:
+        if name not in self.allowed_tools:
             raise McpToolError(f"Tool {name} is not on the MCP allowlist", code="forbidden")
 
         async def fn(client: Any) -> Any:
@@ -164,3 +179,29 @@ class McpClient:
 
 def get_mcp_client() -> McpClientProtocol:
     return McpClient()
+
+
+KNX_TOOL_NAMES = ("pod_action",)
+
+
+class KnxMcpClient(McpClient):
+    """Client for the separate KNX control MCP service (Pod actions).
+
+    Only ``app.services.pod_actions`` uses it, after a user confirmed an action button. It is never
+    registered with the agent's tool registry, so the LLM cannot reach it.
+    """
+
+    audience = "pmij-knx-mcp"
+    allowed_tools = KNX_TOOL_NAMES
+
+    def __init__(self, url: str | None = None, timeout: float | None = None) -> None:
+        s = get_settings()
+        super().__init__(url or s.knx_mcp_url, timeout)
+        self.service_token = s.knx_mcp_service_token
+
+    async def list_tools(self, principal: Principal | None = None, *, refresh: bool = False) -> list[McpToolInfo]:
+        raise McpToolError("Tool discovery is not used for the KNX service", code="forbidden")
+
+
+def get_knx_client() -> KnxMcpClient:
+    return KnxMcpClient()

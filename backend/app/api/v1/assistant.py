@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/api/v1/assistant.py)
+#   Purpose   : Widget configuration: welcome text, permission-filtered suggested questions,
+#               branding.
+#   Data flow : DF-2
+#   Input     : Principal
+#   Output    : assistant config JSON
+#   Used by   : chat widget, admin assistant
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 from typing import Any

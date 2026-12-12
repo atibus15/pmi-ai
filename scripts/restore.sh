@@ -1,4 +1,14 @@
 #!/bin/sh
+
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (scripts/restore.sh)
+#   Purpose   : Restores a verified backup (stops app services during restore).
+#   Data flow : DF-0 (operations)
+#   Input     : backup directory
+#   Output    : restored DB/buckets
+#   Used by   : make restore
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 # Restores a backup created by scripts/backup.sh. Stops application services during the restore.
 # Usage: ./scripts/restore.sh backups/20261201T120000Z
 set -eu

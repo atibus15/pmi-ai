@@ -1,3 +1,12 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (admin-frontend/src/pages/Login.tsx)
+//   Purpose   : Local admin sign-in form.
+//   Data flow : DF-1
+//   Input     : email/password
+//   Output    : access token in sessionStorage
+//   Used by   : App.tsx
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 import { useState, type FormEvent } from "react";
 import { api, auth } from "../api";
 

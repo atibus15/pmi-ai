@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (mock-cms/tests/test_mock_cms.py)
+#   Purpose   : Verifies API-key auth, dataset size, mock flags, error scenarios, pagination,
+#               availability and determinism.
+#   Data flow : tests for DF-3
+#   Input     : TestClient
+#   Output    : assertions
+#   Used by   : pytest
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import os
@@ -15,6 +25,9 @@ H = {"X-API-Key": "test-key"}
 def test_requires_api_key() -> None:
     assert client.get("/api/v1/devices").status_code == 401
     assert client.get("/api/v1/devices", headers={"X-API-Key": "wrong"}).status_code == 401
+    # Like the real PMIJ CMS API, the key may also be sent as ?api_key=
+    assert client.get("/api/v1/devices?api_key=wrong").status_code == 401
+    assert client.get("/api/v1/devices?api_key=test-key").status_code == 200
 
 
 def test_dataset_size_and_mock_flags() -> None:

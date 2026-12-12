@@ -1,3 +1,12 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (admin-frontend/vite.config.ts)
+//   Purpose   : Vite build config (React + Tailwind v4) and dev proxy to NGINX.
+//   Data flow : DF-0 (build)
+//   Input     : -
+//   Output    : dist/
+//   Used by   : npm run build
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";

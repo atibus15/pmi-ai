@@ -32,6 +32,10 @@ services:
     ports:
       - "127.0.0.1:${DEBUG_PORT_MCP:-18001}:8001"
 
+  knx-mcp:
+    environment:
+      ENVIRONMENT: development
+
   migrate:
     environment:
       <<: *dev-env

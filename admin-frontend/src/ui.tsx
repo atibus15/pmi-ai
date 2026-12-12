@@ -1,27 +1,93 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (admin-frontend/src/ui.tsx)
+//   Purpose   : Shared UI components (cards, badges, tables helpers, modal, bars) and the useAsync
+//               hook.
+//   Data flow : DF-8
+//   Input     : -
+//   Output    : React components
+//   Used by   : all pages
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
+import { Component, useCallback, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from "react";
+import { renderMarkdown as renderMarkdownStrict } from "../../chat-widget/src/markdown";
 
-export { renderMarkdown } from "../../chat-widget/src/markdown";
+/** Null-safe wrapper: stored messages (e.g. cancelled replies) can have null content. */
+export const renderMarkdown = (source: string | null | undefined) => renderMarkdownStrict(source ?? "");
+
+/**
+ * Catches errors in a page so one failure doesn't unmount the whole app (blank screen).
+ *
+ * Deliberately NOT remounted per route (no `key`): an error thrown while the previous page is being
+ * torn down must still find a mounted boundary. Instead `resetKey` (the pathname) clears the error
+ * when the user navigates. `fullPage` is the last-resort boundary around the whole app in main.tsx.
+ */
+export class PageErrorBoundary extends Component<
+  { children: ReactNode; resetKey?: string; fullPage?: boolean },
+  { error: Error | null }
+> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Render error caught by boundary", error, info.componentStack);
+  }
+  componentDidUpdate(prev: { resetKey?: string }) {
+    if (this.state.error && prev.resetKey !== this.props.resetKey) this.setState({ error: null });
+  }
+  render() {
+    const { error } = this.state;
+    if (!error) return this.props.children;
+    return (
+      <div className={this.props.fullPage ? "grid min-h-screen place-items-center p-6" : ""}>
+        <div className="max-w-2xl rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+          <p className="font-semibold">{this.props.fullPage ? "The dashboard hit an error." : "This page failed to render."}</p>
+          <p className="mt-1 break-words font-mono text-xs">{error.name}: {error.message}</p>
+          <div className="mt-3 flex gap-2">
+            <button className="btn-secondary" onClick={() => this.setState({ error: null })}>Try again</button>
+            {this.props.fullPage && <button className="btn-secondary" onClick={() => window.location.reload()}>Reload</button>}
+          </div>
+        </div>
+      </div>
+    );
+  }
+}
 
 export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // Only the latest request may write state: typing in a search box or switching a filter fires
+  // overlapping requests, and an older response arriving last must not overwrite a newer one.
+  const latest = useRef(0);
   const reload = useCallback(async () => {
+    const seq = ++latest.current;
     setLoading(true);
     setError(null);
     try {
-      setData(await fn());
+      const result = await fn();
+      if (seq === latest.current) setData(result);
     } catch (e) {
-      setError((e as Error).message);
+      if (seq === latest.current) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (seq === latest.current) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   useEffect(() => {
     void reload();
+    return () => {
+      latest.current++; // ignore responses that arrive after unmount or a deps change
+    };
   }, [reload]);
   return { data, error, loading, reload, setData };
+}
+
+/** Runs an async click handler and routes failures to an error setter instead of an unhandled rejection. */
+export function attempt(fn: () => Promise<unknown>, onError: (message: string) => void) {
+  return () => {
+    fn().catch((e) => onError((e as Error).message));
+  };
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {

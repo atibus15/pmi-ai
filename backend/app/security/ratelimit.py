@@ -1,3 +1,12 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/security/ratelimit.py)
+#   Purpose   : Fixed-window rate limiting in Redis (in-memory fallback).
+#   Data flow : DF-1, DF-2
+#   Input     : user/IP key
+#   Output    : RateLimitedError (429) when exceeded
+#   Used by   : api/deps.py, api/v1/chat.py, api/v1/auth.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Fixed-window rate limiting backed by Redis (falls back to in-memory if Redis is unavailable)."""
 
 from __future__ import annotations

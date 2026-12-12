@@ -63,6 +63,37 @@ partially verified · ⬜ not done.
 * Embedding-model switch left existing chunks without vectors → bootstrap backfills automatically.
 * `.local` email domains rejected by `EmailStr` → permissive pattern.
 * MinIO Docker Hub images discontinued → `bitnamilegacy/minio`.
+* Admin dashboard intermittently showed a blank white page after navigation (any page render error
+  unmounted the whole app; `renderMarkdown(null)` threw on null message content) → route-keyed
+  `PageErrorBoundary` and a null-safe `renderMarkdown` wrapper (2026-12-04).
+* Admin dashboard review (2026-12-04): Assistant crashed when "New conversation" was clicked during
+  a stream and leaked the stream/report polling after leaving the page; `useAsync` let stale
+  responses overwrite newer ones (search/filter inputs); ~15 async buttons swallowed API failures as
+  unhandled rejections; `api()` turned non-JSON 2xx bodies into `{}`; mobile nav did full reloads.
+  All fixed. `tsc` and `vite build` pass; Playwright not re-run.
+* Blank page still reported after the above: the per-page error boundary was remounted per route
+  (`key`), so an error raised while the previous page was torn down had no mounted boundary and
+  unmounted the app. Now one boundary resets on route change (`resetKey`) plus a full-page boundary
+  in `main.tsx`. Also, any `/auth/me` failure (e.g. 429) showed the login page; only 401 does now.
+  Verified with an ad-hoc Playwright navigation run (14 pages × rounds, back/forward, direct loads):
+  no blank renders.
+* **Root cause of the blank page** (captured via the new boundary in Brave: `TypeError: O is not a
+  function`): `Assistant.tsx` had `useEffect(() => endRef.current?.scrollIntoView(...), [turns])`.
+  Newer Chromium returns a Promise from `scrollIntoView()`, so the effect "returned" it as its
+  cleanup and React called it on the next chat update / when leaving the page. Fixed with a block
+  body. Regression test `test_leaving_assistant_with_promise_returning_scroll` (e2e) emulates the
+  Promise-returning API; confirmed it fails on the old code and passes on the fix (admin e2e: 5 passed).
+* Tab crash ("Aw, Snap!") while an answer with a table streamed in: `chat-widget/src/markdown.ts`
+  looped forever on a table-like row without its `|---|` separator (the paragraph branch consumed
+  zero lines). Affected the admin assistant and the embeddable widget. Fixed (paragraph always
+  consumes the current line; escaping unchanged). Widget test added (every prefix of a streamed
+  table renders) — confirmed it times out on the old code, passes on the fix (widget: 5 passed);
+  e2e `test_streamed_table_answer_does_not_hang` added; full e2e suite: 12 passed (2026-12-04).
+* Backend per-user limit (default 60/min) was exceeded by normal dashboard navigation plus
+  report/knowledge polling → 429s. Raised to 300/min (owner decision, 2026-12-04):
+  `RATE_LIMIT_PER_MINUTE` is now passed through `x-backend-env` (default 300) and set in `.env` /
+  `.env.example`; chat (20/min) and login (10/min) limits unchanged. Verified in the running api
+  (`rate_limit_per_minute == 300`); Playwright navigation run afterwards: 0 errors, 0 blank renders.
 
 ## Known limitations / not verified
 
@@ -80,6 +111,249 @@ partially verified · ⬜ not done.
 * `scripts/lock.sh` (Docker-only lockfile regeneration) was not executed; lockfiles were generated
   with `uv lock` and the `scripts/npm-lock.Dockerfile` build.
 * Restore (`scripts/restore.sh`) was not executed; backup was (checksums verified).
+* 2026-12-10: `SUPPORT_RULES` now asks real models for guided, step-by-step troubleshooting (one check
+  per turn, photo/video only if none uploaded). **Not evaluated** with a real provider. The mock LLM is
+  unchanged and still prints the top source's full resolution. Retrieval runs on the latest message
+  only, so follow-up turns ("still not working") may not retrieve the same issue.
+* 2026-12-10: **Pod action buttons** ("Reload app" / "Restart PC") under assistant answers. Offered
+  deterministically when KNX is enabled, the user has `pod:control` (admin, support), exactly one Pod
+  (1A–3B) is named in the conversation, the answer mentions the step and a cited source documents
+  `reload_app` / `restart_pc`. The widget asks for confirmation, then `POST /api/v1/pod-actions/{id}/execute`
+  calls the new KNX MCP service (`knx-mcp`, scoped exception in AGENTS.md), which posts to the
+  **placeholder** KNX API. Dev `.env` runs it with `KNX_DRY_RUN=true` (nothing is sent).
+  Tests: `make test-backend` 100 passed (incl. new unit + integration tests); `make test-mcp` 21 passed
+  (14 new KNX tests); `make lint`, `make typecheck` pass; widget `tsc` and `npm test` pass.
+  **Not verified:** end to end in the browser, against a real KNX API, or through the Rails gateway.
+* 2026-12-10: `SUPPORT_RULES` location rule: procedures apply to all locations; location-specific
+  sources (e.g. TM-KNOWN-ISSUE-3A-TOUCHSCREEN, now marked "Pod 3A only") are used only when the chat
+  names that location. Not evaluated with a real provider.
+* 2026-12-10: PMIJ support matrix (`knowledge/pmij/PMIJ-Support-Matrix-v1.txt`) updated: conditional
+  evidence request, Pod actions via a **placeholder** KNX API (`POST {KNX_API_BASE_URL}/pods/<Pod>/actions/<function>`,
+  not implemented; manual fallback documented), touchscreen wording on TM-SCREEN-UNRESPONSIVE /
+  TM-RECOGNITION-FAILURE and a narrower TM-MECHANICAL-FAULT. Verified with the parser (24 issues, no
+  warnings) and a keyword-coverage check; not re-ingested or tested end to end.
+* 2026-12-11: The PMIJ support matrix was split by category into `knowledge/pmij/PMIJ-Support-Matrix-v1-{hardware,
+  software,scentxp,operating-system,general}.txt` (10/3/4/1/6 issues). Issue blocks are unchanged except
+  `CATEGORY`, which now holds the file's category. The combined copy was removed from `knowledge/pmij`, and
+  `PMIJ-Support-Matrix-v1.txt` at the repo root stays as the original. Verified with the backend parser
+  (24 issues, no warnings). Not re-ingested.
+* 2026-12-11: Fixed Pod action buttons in the admin AI Assistant and the model's wording about them.
+  * **Admin page:** `admin-frontend/src/pages/Assistant.tsx` drew every attachment as a report card and polled
+    `/reports/null`. It now renders a `PodActionCard` (button, inline confirm, then the sent / dry run / failed
+    state). The widget already handled this.
+  * **The model now knows whether a button will appear.** `pod_actions.action_note` adds a trusted note to the
+    system prompt before the answer (wired through `ToolContext.answer_note`). It names the buttons available
+    with this answer, uses the same rule as `suggest_actions`, and lists unused buttons for the same Pod from
+    earlier answers (`open_actions`; buttons for other Pods are left out). Without permission, or with KNX
+    disabled, the note says buttons are not available and to give the manual procedure. A follow-up "yes" is
+    pointed to the existing button.
+  * **Code backstop:** `strip_button_promises` in the `validate` step removes any sentence where the model offers
+    to show or provide a button.
+  * **Prompt and knowledge base:** the `BASE_RULES` button rule was rewritten. In the knowledge base, a Pod the
+    reporter already named is not confirmed again, and TM-KNX-REMOTE-CONTROL says the application, not the
+    assistant, adds the buttons.
+  * **Tests:** 110 backend tests passed (10 new), lint, typecheck and the admin `tsc`/build pass. Replayed live
+    twice with gpt-4.1-mini on the dev stack ("How can i restart 1A?", "yes", "Pod 2B screen is frozen", "how do I
+    restart it?"): in both runs each turn got the right button or pointed to the earlier one, with no invented
+    buttons and no request to confirm in chat.
+  * **Not verified:** a click in a real browser.
+* 2026-12-11: Direct Pod requests such as "Restart pod 1A" now get the button.
+  * **Cause:** the LLM classifier sent them to `operations`, which has no knowledge search, so no cited source
+    documented the step and the safety rule (correctly) withheld the button.
+  * **Routing:** `rule_classify` now routes reload, restart, reboot, refresh or power cycle plus a Pod (1A-3B) to
+    `support` (confidence 0.9).
+  * **Wording:** the action note tells the model that a direct request takes precedence over step-by-step
+    troubleshooting. `strip_button_promises` also removes "if you have … permission … button" hedges.
+  * **Tests:** 115 backend tests passed, lint and typecheck pass. Replayed live with gpt-4.1-mini: "Restart pod 1A",
+    "reload 2B" and "can you reboot Pod 3A" each got the matching button and an answer pointing to it.
+* 2026-12-11: All seven KNX functions are buttons on all six Pods: reload_app, restart_pc, volume_up/down and
+  load_aromatic/tobacco/regular, in `pod_actions.ACTIONS`.
+  * **Volume buttons** stay usable after a send (`repeatable`). The KNX MCP gives them a 2 s step cooldown
+    (`KNX_STEP_COOLDOWN_SECONDS`); other functions keep the 60 s cooldown and stay single-use per button.
+  * **Rate limit:** the per-user limit was raised from 6 to 20 a minute.
+  * **Load buttons** need "load" next to the setting in the answer, so plain words such as "regular" or
+    "tobacco" don't trigger them.
+  * **Routing:** a message that names a Pod is always `support`. Pods are stations in the knowledge base, not CMS
+    devices; "Pod 2B screen is frozen" had been sent to operations by the LLM classifier.
+  * **Follow-ups:** a follow-up message with no knowledge match is searched again together with the previous user
+    message.
+  * **Answer check:** `strip_button_promises` now also removes "if you have access/permission" phrases next to a
+    button.
+  * **Knowledge base:** TM-KNX-REMOTE-CONTROL documents all buttons, says there is no remote shutdown, and gives
+    no duration for load_*. TM-AUDIO-INCORRECT has "too quiet/loud" symptom wording and the volume buttons.
+  * **Widget and admin page:** both handle repeatable buttons.
+  * **Tests:** 133 backend and 22 MCP tests passed; lint, typecheck, widget `tsc` and tests (5 passed) and admin
+    `tsc` pass.
+  * **Live check** (gpt-4.1-mini, dry run), each with the right button:
+    * shutdown: explains there is no remote shutdown, offers Restart PC;
+    * volume up/down; load aromatic/tobacco/regular; restart;
+    * the "audio too quiet" conversation and its follow-up.
+    * Volume accepted repeated presses; restart and load returned 409 on the second press.
+  * **Not verified:** clicks in a real browser; the real KNX API. What load_* does is described only as "load the
+    … setting".
+* 2026-12-11: Added the `shutdown_pc` KNX function as a "Shut down PC" button, so there are now eight functions.
+  * **Allowlist:** shutdown_pc was added to the KNX MCP allowlist.
+  * **Offered only on request:** the button appears only when the user's own current message asks for a shutdown
+    or power-off (`request_re`). The answer must also say "Shut down PC" or "shut down the Pod/PC/station". The
+    restart procedure's manual "Power OFF … shutdown" fallback therefore never triggers it.
+  * **Warning:** the confirmation step in the widget and admin page warns that the Pod stays off until it is
+    powered on manually at the store.
+  * **Limits:** single use per button, 60 s cooldown.
+  * **Knowledge base and docs:** TM-KNX-REMOTE-CONTROL and `AGENTS.md` updated.
+  * **Tests:** 138 backend and 22 MCP tests passed; lint, typecheck, widget `tsc` and tests, and admin `tsc` pass.
+  * **Live check** (dry run):
+    * "Shutdown pod 2A" and "power off 3B please" got the button and the stays-off warning.
+    * Pressing the button a second time returned 409.
+    * "Restart pod 1A" and "Pod 2B screen is frozen" got no shutdown button.
+* 2026-12-11: One action button for several Pods or all Pods.
+  * **Problem:** "Restart all pods" got no button. Only a single named Pod was supported, and "all pods" or
+    "1A and 2B" named none. The follow-up "yes all of them" was routed to operations, which has no knowledge
+    search.
+  * **Pod detection:** `detect_pods` recognises one or more Pods, "all/every Pod(s)" and "all of them" after a
+    message about several Pods.
+  * **One button for several Pods:** `meta.pods`, `meta.results` per Pod, a tick box per Pod and one
+    confirmation. The execute body may send `pods`, a subset of the stored Pods only: anything else returns
+    409, and an unknown Pod returns 422.
+  * **Sending:** the function is sent to each ticked Pod in turn, with no retries and one audit entry per Pod.
+    Pods already sent are single use; volume stays repeatable.
+  * **Status:** sent, dry_run, partial or failed. Errors are grouped per failure kind.
+  * **Routing:** "all pods" counts as a Pod action. A short reply ("yes", "all of them", "1A and 2B") after a Pod
+    action message stays support (`pod_followup`). The follow-up knowledge search reuses that earlier message.
+  * **Model note:** says the Pods are settled, so the model does not ask "which Pods?". It also says the wait
+    applies once, not per Pod.
+  * **Wording:** "reboot" counts as restart wording.
+  * **Docs:** the KB rule for several Pods and `AGENTS.md` were updated.
+  * **Tests:** 154 backend and 22 MCP tests passed; lint, typecheck, widget `tsc` and tests, and admin `tsc` pass.
+  * **Live check** (gpt-4.1-mini, dry run):
+    * These messages got "Restart PC on all 6 Pods": "Restart all pods" (twice), "reboot every pod please",
+      "restart every pod", and "Restart all pods" → "yes all of them".
+    * "please restart pods 1A and 3B" got "Restart PC on Pods 1A, 3B".
+    * Pressing the all-Pods button sent to all six Pods (dry run). The second press returned 409.
+  * **Not verified:** tick boxes in a real browser; the real KNX API. The model still sometimes says
+    "five minutes per Pod".
+  * **Rails gateway fix:** `AiChatController#execute_pod_action` used to forward only `confirm`. Through the CMS,
+    a button covering several Pods would therefore have gone to every offered Pod, whatever was ticked. It now
+    also forwards the ticked `pods`, after checking them against 1A–3B, and the Rails README has a Pod action
+    section. Checked with `ruby -c` only; not run in a real Rails app.
+* 2026-12-11: The CMS mapping now reads its connection settings from `.env`.
+  * **Before:** `mcp-server/config/cms_mapping.yaml` used `${CMS_...}` for nothing. It kept `allowed_hosts:
+    [mock-cms]`, which, intersected with `CMS_ALLOWED_HOSTS`, blocked the real host. It also had `is_mock: true`
+    and sent the key in a header. The PMIJ CMS accepts the key only as `?api_key=` and returns 401 for headers.
+  * **Placeholders:** `${CMS_*}` placeholders, with defaults, are filled for the base URL, name, auth type and
+    parameter, and the mock flag (`auto` = mock only for `http://mock-cms`). Secret names are refused; the key
+    stays referenced by name.
+  * **Allowed hosts:** `allowed_hosts: []`, so `CMS_ALLOWED_HOSTS` decides.
+  * **Query auth:** new `query` auth type, also accepted in the admin API. The key is added only at request
+    time, and the httpx and httpcore loggers are pinned to WARNING.
+  * **Mock CMS:** also accepts `?api_key=`.
+  * **Compose and docs:** compose passes the new variables; `.env.example` and the docs are updated.
+  * **New endpoint:** `list_table_sessions` (`/api/v1/table/sessions.json`, entity `table_session`). The signed
+    `file_url` is not mapped.
+  * **Tests:** 25 MCP, 6 mock CMS and 154 backend tests passed; lint and typecheck pass.
+  * **Live check** inside `mcp-server` against pmijdev.conversar.net:
+    * The mapping resolved to the real host, not mock, with query auth.
+    * `list_table_sessions` returned 2,460 sessions with 29 steps on the first one.
+    * No `api_key=` in the container logs.
+  * **Not done yet:**
+    * The device, site and incident operations still use the mock paths. On the real CMS they return 404, so
+      those tools fail until the real endpoints are known.
+    * No MCP tool or report uses `list_table_sessions` yet.
+
+* 2026-12-11: ScentXP sessions are available through MCP, for reports and for chat questions.
+  * **MCP tool `list_table_sessions`** (read-only, `cms:read`):
+    * Filters by date window, Pods, `pod_type` and state.
+    * Steps are slimmed to labels; signed URLs are dropped and `flavour_selection` is normalised.
+    * The full history is cached for 120 s, because the CMS has no filters: one fetch takes about 5 s and 16 MB.
+    * Site-restricted users are refused, because sessions have no CMS site.
+  * **Backend:**
+    * The tool is on the MCP allowlist but kept away from the LLM (`REPORT_ENGINE_ONLY_TOOLS`).
+    * New internal tool `calculate_session_metrics` (operations and reporting).
+    * New report type `scentxp_sessions` with an optional `pods` filter, chosen from words like ScentXP, sessions,
+      flavour or fire rate.
+    * Its own collector (store-day bounds in `SCENTXP_TIMEZONE`, default Asia/Tokyo) and Pandas analytics: KPIs,
+      funnel, per Pod, daily, hourly, flavours, categories, intensity, Pod types, languages, products, previous
+      period.
+    * Deterministic findings and suggestions, a PDF/HTML template and a 14-sheet Excel workbook with charts.
+    * The narrative uses its own prompt, with a template fallback.
+    * The report service was split into an operations pipeline and a session pipeline that share snapshot and
+      storage.
+  * **Routing:** usage questions (sessions, fire rate, popular flavour, busiest Pod or hour, drop-off) go to
+    operations.
+  * **Date fix:** the agent system prompt now includes today's date. Before this, "last month" was resolved to
+    May 2024.
+  * **Live test fix:** `test_live_mcp` now skips when the running MCP is on a CMS without the mock device endpoints.
+  * **Tests:** 172 backend tests passed (1 skipped) and 29 MCP tests passed; lint and typecheck pass.
+  * **Live check** (real CMS):
+    * A chat request queued a report for November 2026 that completed with a PDF and an Excel file: 1,284
+      sessions, fire rate 50.4%, Pod 1A lowest at 38.1%, Raspberry most released, one Pod 4A session excluded.
+    * With gpt-4.1-mini, three chat questions gave correct answers ("Pod 3B 2026-12-01..07": 75 sessions, 70.7%;
+      "lowest fire rate last month": 1A 38.1%; "sessions yesterday": 35). These used a one-off `LLM_MODEL`
+      override; `.env` currently has `LLM_PROVIDER=openai` with `LLM_MODEL=mock-deterministic-1`, which fails.
+    * No `api_key=` in the logs.
+  * **Not verified:** the PDF layout visually (no PDF renderer on this machine; the PDF was generated, 87 KB);
+    which time zone the CMS `+08:00` timestamps are really in.
+
+* 2026-12-11: Professional Excel dashboards, and caching of the ScentXP session history.
+  * **Excel** (new `app/reporting/xlsx_style.py`):
+    * Both workbooks now open on a Dashboard: a banner with period, Pods or scope, time zone and data age, then
+      KPI tiles with ▲/▼ against the previous period, and a grid of styled native charts. It prints on landscape A4.
+    * Session report charts (8): sessions per day with fire rate on a secondary axis, fire rate by Pod, sessions vs
+      fired by Pod, journey funnel, sessions by hour, top 10 flavours, category and language doughnuts.
+    * Operations report charts (4): incidents per day with availability on a secondary axis, availability by site,
+      severity doughnut, top fault codes.
+    * Data sheets are Excel tables with number formats. Axes are forced visible: openpyxl 3.1 otherwise writes
+      `delete=1`.
+  * **Session cache** (new `mcp-server/pmij_mcp/session_cache.py`):
+    * Slimmed rows in memory plus a gzip file on a new `mcp-cache` volume. The volume is owned by the non-root
+      `mcp` user; the root filesystem stays read-only, and the MCP server is still not on the data network.
+    * 600 s fresh, 3600 s stale-while-revalidate, single-flight refresh, and a 24 h stale fallback when the CMS
+      fails. The fallback is shown in report data-quality notes.
+    * Reports show "CMS data as of".
+  * **Tests:** 173 backend tests passed (1 skipped) and 34 MCP tests passed, including 5 new cache tests; lint and
+    typecheck pass.
+  * **Live check:**
+    * The first fetch took 5.2 s; the next call took 0.00 s.
+    * After restarting the MCP server, data was served from disk in 0.03 s with no CMS call.
+    * A November report generated after the rebuild made 0 CMS calls. Its workbook has the Dashboard (8 tiles,
+      8 charts) and 13 Excel tables.
+  * **Not verified:** how the workbook looks when opened in Excel. It was checked by structure only: charts, axis
+    flags, tables and formats.
+
+* 2026-12-11: PMI-GINZA is the location of all ScentXP sessions (`SCENTXP_LOCATION`).
+  * **Why:** the CMS sends no location per session, and there is one store for now. A CMS value takes precedence
+    later.
+  * **MCP:** every row has `location`, and the tool takes an optional `location` filter. Site-scoped users are
+    allowed only if they have PMI-GINZA; before, all site-scoped users were refused.
+  * **Backend:**
+    * Session reports and `calculate_session_metrics` show the location in the banner, header, summary and chat
+      confirmation.
+    * A session report limited to another site is refused with "only recorded at PMI-GINZA".
+    * The report-spec prompt says so.
+  * **Tests:** 173 backend tests passed (1 skipped) and 35 MCP tests passed; lint and typecheck pass.
+  * **Live check:**
+    * The November workbook banner shows "Location: PMI-GINZA", and the AI summary names it.
+    * A PMI-GINZA-scoped user read 35 sessions for 2026-12-10.
+
+* 2026-12-11: User site access moved to PMI-GINZA.
+  * **Demo logins:** the demo personas (viewer, site-restricted) now use PMI-GINZA.
+  * **Labels:** the widget demo label and the dashboard placeholders show PMI-GINZA.
+  * **Dev users:** in the dev database, `demo.north@pmij.local` and `rails.operator@cms.example` were changed to
+    PMI-GINZA through `PATCH /admin/users`, so the change is audit-logged.
+  * **Rails users:** they will be overwritten at their next Rails sign-in. The CMS token must send PMI-GINZA (see
+    the Rails README).
+  * **Tests:** 173 backend and 35 MCP tests passed; lint, typecheck and admin `tsc` pass.
+
+* 2026-12-12: Load buttons follow the Pod type (project owner): 1A/1B are tobacco or regular Pods, 2A/2B menthol
+  Pods, 3A/3B aromatic Pods.
+  * **Backend:** `pod_actions.POD_TYPES` and `ACTIONS[...]["pods"]`: load_tobacco/load_regular only on 1A/1B,
+    load_aromatic only on 3A/3B, no load function on 2A/2B. A several-Pod button covers only the matching Pods
+    ("Load aromatic on Pods 3A, 3B" for "all pods"). `execute` rejects a stored load action for another Pod type.
+    The action note tells the model the Pod types and that other types have no load button.
+  * **KNX MCP:** `FUNCTION_PODS` / `check_allowed` reject a load function on another Pod type
+    (`invalid_argument`), also in dry run, before the cooldown starts.
+  * **Knowledge base:** TM-KNX-REMOTE-CONTROL lists the Pod types (re-ingest `knowledge/pmij` to apply).
+  * **Tests:** 181 backend tests passed (1 skipped: live MCP needs the mock CMS), 46 MCP tests passed, ruff passes.
+  * **Not verified:** re-ingestion of the knowledge file, a live model run, typecheck, and a click in a browser.
 
 ## Pending production integration requirements
 

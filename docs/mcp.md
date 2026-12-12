@@ -19,6 +19,16 @@ The MCP server (`mcp-server/`) uses the **official MCP Python SDK 2.x** (`MCPSer
 | `get_system_health` | `cms:read` | |
 | `get_availability_metrics` | `cms:read` | daily rows + aggregate (`formula` included) |
 | `get_historical_metrics` | `cms:read` | availability / downtime / incidents series |
+| `list_table_sessions` | `cms:read` | ScentXP sessions. Filters: date window, `pods` (1A–3B), `pod_type`, `state`. With `include_steps` it also returns slim journey steps (labels only, no signed URLs). The CMS has no filters, so the slimmed history is cached in memory and as a gzip copy on the `mcp-cache` volume (`/cache`, about 0.3 MB; it survives restarts).
+
+  How the cache answers:
+  * **Fresh for `SESSIONS_CACHE_SECONDS`** (default 600): served from the cache without calling the CMS.
+  * **Older, up to `SESSIONS_CACHE_MAX_STALE_SECONDS`** (default 3600): served at once while one background refresh runs.
+  * **Concurrent callers** share one CMS call.
+  * **If a refresh fails**, data up to `SESSIONS_CACHE_FALLBACK_SECONDS` old (default 86400) is served as `stale_fallback`, and reports carry a data-quality note.
+  * **Separate caches per CMS:** the cache key is a hash of the CMS base URL.
+
+  `meta.cache` gives the status, `fetched_at` and the age. Every session carries a `location`: the CMS value if it sends one, otherwise `SCENTXP_LOCATION` (default `PMI-GINZA`). There is an optional `location` filter. Site-restricted users only get sessions for locations in their sites. **Report engine only**: not offered to the LLM, which gets computed figures through `calculate_session_metrics`. |
 
 Backend-internal tools (not on the MCP server, same executor): `search_support_knowledge`,
 `get_known_issue`, `get_support_document`, `get_report_templates`, `calculate_report_metrics`,
@@ -59,8 +69,12 @@ with exponential backoff for timeouts/429/5xx; 401/403 → `cms_auth_error`; 404
 
 ### Adapting to the real Rails CMS API
 
-1. Copy the mock mapping, change `connection.base_url`, auth and `secret_env`.
+1. The mapping's `connection` block reads `.env` through `${CMS_...}` placeholders (base URL, auth type
+   and parameter, name, mock flag). Only non-secret `CMS_*` variables can be interpolated; the key is
+   referenced by name (`secret_env: CMS_API_KEY`). With `query` auth the key is added to the request
+   only at send time, and the `httpx`/`httpcore` loggers are kept at WARNING so it never reaches the logs.
 2. For each operation set the real path, list envelope (`items_path`), parameter names and fields.
+   Verified so far: `list_table_sessions` → `/api/v1/table/sessions.json` (ScentXP sessions).
 3. Set `CMS_BASE_URL`, `CMS_ALLOWED_HOSTS`, `CMS_API_KEY` (or your `CMS_*` variable) in `.env`.
 4. `docker compose ... up -d mcp-server`; check **Admin → CMS connection → Test connection** and
    **MCP tools → Test**.

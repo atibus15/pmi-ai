@@ -1,6 +1,15 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (admin-frontend/src/App.tsx)
+//   Purpose   : Dashboard shell: session check, permission-filtered navigation and routes.
+//   Data flow : DF-1, DF-8
+//   Input     : /auth/me
+//   Output    : page routing
+//   Used by   : main.tsx
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 import { createContext, useContext, useEffect, useState } from "react";
-import { NavLink, Navigate, Route, Routes } from "react-router-dom";
-import { api, auth } from "./api";
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { api, ApiError, auth } from "./api";
 import Assistant from "./pages/Assistant";
 import Conversations from "./pages/Conversations";
 import { AuditLogs, FeedbackPage, SettingsPage } from "./pages/Governance";
@@ -11,6 +20,7 @@ import Overview from "./pages/Overview";
 import { ProvidersPage, UsagePage } from "./pages/Providers";
 import { ReportsPage, SchedulesPage } from "./pages/Reports";
 import { UsersPage } from "./pages/Users";
+import { PageErrorBoundary } from "./ui";
 
 export interface Me {
   id: string;
@@ -45,6 +55,9 @@ const NAV: { to: string; label: string; perm?: string; section: string }[] = [
 export default function App() {
   const [me, setMe] = useState<Me | null>(null);
   const [checking, setChecking] = useState(true);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
 
   const loadMe = async () => {
     if (!auth.token) {
@@ -52,10 +65,15 @@ export default function App() {
       setChecking(false);
       return;
     }
+    setChecking(true);
+    setSessionError(null);
     try {
       setMe(await api<Me>("/api/v1/auth/me"));
-    } catch {
-      setMe(null);
+    } catch (e) {
+      // Only an invalid/expired session (401) means "signed out". A rate limit or a backend hiccup
+      // must not drop a valid session onto the login page.
+      if (e instanceof ApiError && e.status === 401) setMe(null);
+      else setSessionError((e as Error).message);
     } finally {
       setChecking(false);
     }
@@ -69,6 +87,17 @@ export default function App() {
   }, []);
 
   if (checking) return <div className="p-10 text-slate-500">Loading…</div>;
+  if (sessionError && auth.token) {
+    return (
+      <div className="grid min-h-screen place-items-center p-6">
+        <div className="max-w-md rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+          <p className="font-semibold">Could not load your session.</p>
+          <p className="mt-1 font-mono text-xs">{sessionError}</p>
+          <button className="btn-secondary mt-3" onClick={() => void loadMe()}>Retry</button>
+        </div>
+      </div>
+    );
+  }
   if (!me) return <Login onLogin={loadMe} />;
 
   const items = NAV.filter((n) => !n.perm || can(me, n.perm));
@@ -108,11 +137,12 @@ export default function App() {
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-center justify-between bg-navy px-4 py-3 text-white md:hidden">
             <span className="font-semibold">PMIJ AI</span>
-            <select className="rounded bg-navy-light px-2 py-1 text-sm" aria-label="Navigate" onChange={(e) => (window.location.href = e.target.value)}>
+            <select className="rounded bg-navy-light px-2 py-1 text-sm" aria-label="Navigate" value={pathname} onChange={(e) => navigate(e.target.value)}>
               {items.map((i) => <option key={i.to} value={i.to}>{i.label}</option>)}
             </select>
           </div>
           <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-8">
+            <PageErrorBoundary resetKey={pathname}>
             <Routes>
               <Route path="/" element={can(me, "admin:usage") ? <Overview /> : <Navigate to={home} replace />} />
               <Route path="/assistant" element={<Assistant />} />
@@ -130,6 +160,7 @@ export default function App() {
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>
+            </PageErrorBoundary>
           </main>
         </div>
       </div>

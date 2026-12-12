@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/core/logging.py)
+#   Purpose   : Structured JSON logging with request-id/user-id correlation and automatic secret
+#               redaction.
+#   Data flow : DF-9
+#   Input     : log events from all modules
+#   Output    : stdout JSON lines
+#   Used by   : main.py, celery_app.py, all modules
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Structured logging with request-id correlation and sensitive data redaction."""
 
 from __future__ import annotations

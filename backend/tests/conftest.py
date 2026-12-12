@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/tests/conftest.py)
+#   Purpose   : Test configuration: env setup, migrated test database, ASGI client with fake
+#               MCP/storage/inline Celery, user tokens, indexed samples.
+#   Data flow : tests for DF-1..DF-7
+#   Input     : TEST_DATABASE_URL
+#   Output    : fixtures
+#   Used by   : all backend tests
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Test configuration.
 
 Unit tests need no services. Integration tests (marked ``integration``) need PostgreSQL+pgvector and

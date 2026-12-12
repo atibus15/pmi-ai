@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/security/permissions.py)
+#   Purpose   : Permission codes, default roles and the Principal (authenticated user) with
+#               permission and site-access checks.
+#   Data flow : DF-1 (used in DF-2/3/5/6/8)
+#   Input     : user roles/sites
+#   Output    : Principal.require / can_access_site / filter_sites
+#   Used by   : every service and router
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Role-based and site-level authorization primitives."""
 
 from __future__ import annotations
@@ -26,6 +36,7 @@ class P:
     ADMIN_AUDIT = "admin:audit"
     ADMIN_USAGE = "admin:usage"
     MCP_TEST = "mcp:test"
+    POD_CONTROL = "pod:control"
 
 
 PERMISSION_DESCRIPTIONS: dict[str, str] = {
@@ -44,6 +55,7 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     P.ADMIN_AUDIT: "Read audit logs",
     P.ADMIN_USAGE: "Read AI usage statistics",
     P.MCP_TEST: "Discover and test MCP tools",
+    P.POD_CONTROL: "Trigger confirmed Pod actions (reload app, restart PC) through the KNX MCP service",
 }
 
 DEFAULT_ROLES: dict[str, tuple[str, list[str]]] = {
@@ -54,7 +66,8 @@ DEFAULT_ROLES: dict[str, tuple[str, list[str]]] = {
     ),
     "support": (
         "Support engineers: knowledge and diagnostics",
-        [P.CHAT_USE, P.KNOWLEDGE_READ, P.KNOWLEDGE_MANAGE, P.CMS_READ, P.CMS_DIAGNOSE, P.REPORTS_CREATE],
+        [P.CHAT_USE, P.KNOWLEDGE_READ, P.KNOWLEDGE_MANAGE, P.CMS_READ, P.CMS_DIAGNOSE, P.REPORTS_CREATE,
+         P.POD_CONTROL],
     ),
     "viewer": ("Read-only assistant usage", [P.CHAT_USE, P.KNOWLEDGE_READ, P.CMS_READ]),
 }

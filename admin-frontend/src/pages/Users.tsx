@@ -1,3 +1,12 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (admin-frontend/src/pages/Users.tsx)
+//   Purpose   : User management (roles, sites, status, passwords) and role-permission editing.
+//   Data flow : DF-1, DF-8
+//   Input     : user edits
+//   Output    : saved users/roles
+//   Used by   : App.tsx
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 import { useState } from "react";
 import { api, fmt } from "../api";
 import { Badge, ErrorBox, Modal, Notice, PageHeader, useAsync } from "../ui";

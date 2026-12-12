@@ -1,4 +1,14 @@
 #!/bin/sh
+
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (infrastructure/minio/minio-init.sh)
+#   Purpose   : Creates report/document buckets and a least-privilege application user in MinIO.
+#   Data flow : DF-0
+#   Input     : MinIO root credentials
+#   Output    : buckets, user, policy
+#   Used by   : `minio-init` service
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 # Creates the report/document buckets and a least-privilege application user.
 set -eu
 

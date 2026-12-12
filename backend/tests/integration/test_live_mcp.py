@@ -1,3 +1,12 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/tests/integration/test_live_mcp.py)
+#   Purpose   : Optional live test against the running mcp-server/mock-cms containers.
+#   Data flow : tests for DF-3
+#   Input     : PMIJ_LIVE_MCP_URL
+#   Output    : assertions
+#   Used by   : pytest
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Optional live test against the running mcp-server + mock-cms containers (real MCP over Streamable HTTP)."""
 
 from __future__ import annotations
@@ -33,7 +42,13 @@ async def test_live_discovery_and_site_enforcement() -> None:
     names = {t.name for t in await client.list_tools(_principal(None))}
     assert {"list_devices", "get_device_logs", "get_availability_metrics"} <= names
     north = _principal(frozenset({"SITE-01"}))
-    devices = await client.call_tool("list_devices", {"limit": 500}, north)
+    try:
+        devices = await client.call_tool("list_devices", {"limit": 500}, north)
+    except McpToolError as exc:
+        if exc.code == "not_found":
+            pytest.skip("the running MCP server is connected to a CMS without the mock device endpoints "
+                        "(CMS_BASE_URL is not the mock CMS)")
+        raise
     assert devices["meta"]["mock_data"] is True
     assert devices["data"] and {d["site_id"] for d in devices["data"]} == {"SITE-01"}
     with pytest.raises(McpToolError) as err:

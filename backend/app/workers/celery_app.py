@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/workers/celery_app.py)
+#   Purpose   : Celery application: broker/backend, queues (indexing, reports, default),
+#               reliability settings and Beat schedule.
+#   Data flow : DF-4, DF-6, DF-7
+#   Input     : Redis broker
+#   Output    : queued tasks
+#   Used by   : worker and scheduler containers, enqueue helpers
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 from celery import Celery

@@ -1,22 +1,32 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (admin-frontend/src/pages/Governance.tsx)
+//   Purpose   : Feedback review, audit-log browser and runtime settings editor.
+//   Data flow : DF-8, DF-9
+//   Input     : filters, settings
+//   Output    : views, saved settings
+//   Used by   : App.tsx
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 import { useState } from "react";
 import { api, fmt } from "../api";
-import { Badge, Empty, ErrorBox, Json, Modal, Notice, PageHeader, useAsync } from "../ui";
+import { attempt, Badge, Empty, ErrorBox, Json, Modal, Notice, PageHeader, useAsync } from "../ui";
 
 export function FeedbackPage() {
   const [status, setStatus] = useState("new");
   const { data, error, reload } = useAsync(() => api<any[]>(`/api/v1/admin/feedback?limit=200${status ? `&status=${status}` : ""}`), [status]);
+  const [err, setErr] = useState<string | null>(null);
   return (
     <>
       <PageHeader title="Feedback" subtitle="User ratings of assistant answers"
         actions={<select className="input w-40" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status"><option value="new">New</option><option value="reviewed">Reviewed</option><option value="">All</option></select>} />
-      <ErrorBox error={error} />
+      <ErrorBox error={error || err} />
       <div className="space-y-3">
         {(data ?? []).map((f) => (
           <div key={f.id} className="card">
             <div className="mb-1 flex flex-wrap items-center gap-2 text-sm">
               <span className="text-lg">{f.rating > 0 ? "👍" : "👎"}</span><b>{f.user}</b><span className="text-xs text-slate-500">{fmt.date(f.created_at)}</span>
               {f.intent && <Badge value={f.intent} />}<Badge value={f.status} />
-              {f.status === "new" && <button className="ml-auto text-xs text-brand hover:underline" onClick={async () => { await api(`/api/v1/admin/feedback/${f.id}`, { method: "PATCH", json: { status: "reviewed" } }); void reload(); }}>Mark reviewed</button>}
+              {f.status === "new" && <button className="ml-auto text-xs text-brand hover:underline" onClick={attempt(async () => { await api(`/api/v1/admin/feedback/${f.id}`, { method: "PATCH", json: { status: "reviewed" } }); void reload(); }, setErr)}>Mark reviewed</button>}
             </div>
             {f.comment && <p className="mb-2 text-sm italic">“{f.comment}”</p>}
             <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded bg-slate-50 p-2 text-xs">{f.answer_excerpt}</pre>

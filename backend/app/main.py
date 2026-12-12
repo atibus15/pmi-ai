@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/main.py)
+#   Purpose   : FastAPI application factory: middleware (request id, metrics, security headers),
+#               error handlers, router registration, embedding-model warm-up.
+#   Data flow : DF-0 entry point for DF-1/2/4/5/6/8/9
+#   Input     : HTTP requests from NGINX (or Rails internally)
+#   Output    : JSON / SSE responses
+#   Used by   : uvicorn in the `api` container
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """FastAPI application factory."""
 
 from __future__ import annotations
@@ -13,7 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api import health, internal
-from app.api.v1 import admin, assistant, auth, chat, conversations, knowledge, reports
+from app.api.v1 import admin, assistant, auth, chat, conversations, knowledge, pod_actions, reports
 from app.core.config import get_settings
 from app.core.db import dispose_engine
 from app.core.errors import AppError
@@ -110,7 +120,8 @@ def create_app() -> FastAPI:
         return JSONResponse({"error": {"code": "internal_error", "message": "Internal server error",
                                        "request_id": request_id_var.get()}}, status_code=500)
 
-    for r in (auth.router, chat.router, conversations.router, knowledge.router, reports.router, admin.router, assistant.router):
+    for r in (auth.router, chat.router, conversations.router, knowledge.router, reports.router, admin.router, assistant.router,
+              pod_actions.router):
         app.include_router(r, prefix="/api/v1")
     app.include_router(health.router)
     app.include_router(internal.router)

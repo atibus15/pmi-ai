@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/models/report.py)
+#   Purpose   : Report templates, reports, runs (attempts), data snapshots, generated files and
+#               schedules.
+#   Data flow : DF-6, DF-7
+#   Input     : report requests, worker results
+#   Output    : report rows + file metadata
+#   Used by   : reporting/service.py, api/v1/reports.py, workers/scheduling.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import uuid

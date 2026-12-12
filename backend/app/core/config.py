@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/core/config.py)
+#   Purpose   : Typed environment configuration (pydantic-settings) and the production safety
+#               validator that refuses insecure secrets or mock services.
+#   Data flow : DF-0 (affects every flow)
+#   Input     : environment variables / .env
+#   Output    : Settings object via get_settings()
+#   Used by   : every backend module
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Application configuration.
 
 All configuration is environment based. In production the settings object refuses to load
@@ -106,6 +116,11 @@ class Settings(BaseSettings):
     # --- MCP -----------------------------------------------------------------------------
     mcp_server_url: str = "http://mcp-server:8001/mcp"
     mcp_timeout_seconds: float = 20.0
+    # KNX control MCP service (Pod actions behind confirmation buttons). Disabled by default.
+    knx_mcp_enabled: bool = False
+    knx_mcp_url: str = "http://knx-mcp:8002/mcp"
+    knx_mcp_service_token: str = "dev-change-me-knx-mcp-service-token-00000000"
+    pod_action_rate_limit_per_minute: int = 20  # per user; volume buttons are pressed once per step
 
     # --- reports -------------------------------------------------------------------------
     report_retention_days: int = 90
@@ -113,6 +128,11 @@ class Settings(BaseSettings):
     audit_retention_days: int = 730
     report_default_sla_target: float = 99.0
     report_max_period_days: int = 366
+    # ScentXP session reports: days, hours and the report period are in this time zone. The CMS sends
+    # session times with a +08:00 offset; set it to the stores' real zone (Japan: Asia/Tokyo).
+    scentxp_timezone: str = "Asia/Tokyo"
+    # The CMS does not send a location per session yet; all sessions belong to this location (site).
+    scentxp_location: str = "PMI-GINZA"
 
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
@@ -166,6 +186,12 @@ class Settings(BaseSettings):
             problems.append("CORS_ALLOWED_ORIGINS must not contain '*'")
         if "mock-cms" in self.mcp_server_url:
             problems.append("MCP_SERVER_URL must not point to the mock CMS")
+        if self.knx_mcp_enabled:
+            token = self.knx_mcp_service_token
+            if len(token) < 32:
+                problems.append("KNX_MCP_SERVICE_TOKEN must be at least 32 characters")
+            if any(marker in token.lower() for marker in INSECURE_SECRET_MARKERS):
+                problems.append("KNX_MCP_SERVICE_TOKEN contains an insecure default marker")
         if problems:
             raise ValueError("Insecure production configuration: " + "; ".join(problems))
         return self

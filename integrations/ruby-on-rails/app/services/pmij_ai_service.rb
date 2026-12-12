@@ -1,5 +1,15 @@
 # frozen_string_literal: true
 
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (integrations/ruby-on-rails/app/services/pmij_ai_service.rb)
+#   Purpose   : Server-side HTTP client to the AI API with path allowlist, assertion header, JSON,
+#               SSE streaming and downloads.
+#   Data flow : DF-1, DF-2, DF-6
+#   Input     : controller calls
+#   Output    : AI API responses / streamed chunks
+#   Used by   : AiChatController, AiReportsController
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 require "net/http"
 require "json"
 require "uri"
@@ -26,6 +36,7 @@ class PmijAiService
     %r{\A/api/v1/chat/[A-Za-z0-9\-]{8,64}/cancel\z},
     %r{\A/api/v1/conversations(/[0-9a-f\-]{36})?\z},
     %r{\A/api/v1/messages/[0-9a-f\-]{36}/feedback\z},
+    %r{\A/api/v1/pod-actions/[0-9a-f\-]{36}/execute\z},
     %r{\A/api/v1/assistant/config\z},
     %r{\A/api/v1/report-templates\z},
     %r{\A/api/v1/reports(/[0-9a-f\-]{36})?\z},

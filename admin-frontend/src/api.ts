@@ -1,3 +1,13 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (admin-frontend/src/api.ts)
+//   Purpose   : Fetch client with bearer token, SSE stream parser, authorized downloads, request
+//               ids and formatters.
+//   Data flow : DF-1, DF-2, DF-6, DF-8
+//   Input     : API responses
+//   Output    : typed data / events
+//   Used by   : all pages
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 /** Thin API client. The admin dashboard authenticates with a short-lived bearer token (local login). */
 
 const TOKEN_KEY = "pmij-admin-token";
@@ -38,11 +48,19 @@ export async function api<T = any>(path: string, init: RequestInit & { json?: un
     window.dispatchEvent(new Event("pmij:logout"));
   }
   if (resp.status === 204) return undefined as T;
-  const data = await resp.json().catch(() => ({}));
+  const text = await resp.text().catch(() => "");
+  let data: any = undefined;
+  let parsed = true;
+  if (text) {
+    try { data = JSON.parse(text); } catch { parsed = false; }
+  }
   if (!resp.ok) {
     const detail = data?.error?.details ? ` ${JSON.stringify(data.error.details)}` : "";
     throw new ApiError((data?.error?.message || `HTTP ${resp.status}`) + detail, resp.status, data?.error?.details);
   }
+  // A 2xx that isn't JSON (e.g. an HTML page from a misrouted proxy) would otherwise reach pages as
+  // `{}` and crash list rendering; surface it as an error instead.
+  if (!parsed) throw new ApiError(`Unexpected non-JSON response (HTTP ${resp.status})`, resp.status);
   return data as T;
 }
 

@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/security/redaction.py)
+#   Purpose   : Redacts secrets (bearer tokens, JWTs, API keys, passwords) from logs, audit
+#               details and tool arguments.
+#   Data flow : DF-9
+#   Input     : log/audit/tool data
+#   Output    : redacted copies
+#   Used by   : core/logging.py, services/audit.py, agents/tools.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Sensitive data redaction for logs, audit records and LLM-bound text."""
 
 from __future__ import annotations

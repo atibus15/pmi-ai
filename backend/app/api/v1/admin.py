@@ -1,3 +1,14 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/api/v1/admin.py)
+#   Purpose   : Administration API: overview, CMS connections, MCP tool
+#               discovery/testing/executions, AI providers, usage, agent executions, users/roles,
+#               feedback, audit logs, settings.
+#   Data flow : DF-8, DF-9
+#   Input     : admin requests
+#   Output    : configuration + statistics (never secrets)
+#   Used by   : admin dashboard
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Administration API. Secrets are never returned - only env var *names* are stored and shown."""
 
 from __future__ import annotations
@@ -91,7 +102,7 @@ class EndpointIn(BaseModel):
 class CmsConnectionIn(BaseModel):
     name: str = Field(min_length=1, max_length=128)
     base_url: str = Field(pattern=r"^https?://[A-Za-z0-9.\-]+(:\d+)?(/.*)?$", max_length=500)
-    auth_type: Literal["none", "api_key", "bearer", "basic"] = "api_key"
+    auth_type: Literal["none", "api_key", "query", "bearer", "basic"] = "api_key"
     auth_header: str = Field(default="X-API-Key", pattern=r"^[A-Za-z0-9\-]{1,64}$")
     secret_env_var: str | None = Field(default=None, pattern=r"^CMS_[A-Z0-9_]{1,60}$")
     allowed_hosts: list[str] = Field(default_factory=list)

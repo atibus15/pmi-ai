@@ -1,3 +1,12 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/models/auth.py)
+#   Purpose   : Users, roles, permissions (RBAC) and per-user site access tables.
+#   Data flow : DF-1
+#   Input     : Rails assertions / admin edits
+#   Output    : users, roles, permissions, role_permissions, user_roles, user_site_access
+#   Used by   : services/auth.py, api/v1/admin.py, bootstrap.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import uuid

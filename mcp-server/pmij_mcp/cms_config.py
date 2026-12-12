@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (mcp-server/pmij_mcp/cms_config.py)
+#   Purpose   : Typed CMS mapping (connection, pagination, endpoints, field mappings), YAML
+#               loader, host allowlist and dashboard-override provider.
+#   Data flow : DF-3, DF-8
+#   Input     : config/cms_mapping.yaml, backend /internal/v1/cms-config, CMS_* env
+#   Output    : validated CmsConfig
+#   Used by   : pmij_mcp/adapter.py, pmij_mcp/server.py
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """CMS connection configuration: typed model, YAML loading and backend override."""
 
 from __future__ import annotations
@@ -28,16 +38,26 @@ OPERATIONS = (
     "get_system_health",
     "get_availability_metrics",
     "get_historical_metrics",
+    "list_table_sessions",
 )
 
 _PATH_RE = re.compile(r"^/[A-Za-z0-9_\-./{}]*$")
 
 
 class AuthConfig(BaseModel):
-    type: Literal["none", "api_key", "bearer", "basic"] = "none"
+    # api_key: key in the ``header``; query: key as the ``param`` query parameter (?api_key=...).
+    type: Literal["none", "api_key", "query", "bearer", "basic"] = "none"
     header: str = "X-API-Key"
+    param: str = "api_key"
     secret_env: str | None = None
     username_env: str | None = None
+
+    @field_validator("param")
+    @classmethod
+    def _param(cls, v: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9_\-]{1,64}", v):
+            raise ValueError("invalid query parameter name")
+        return v
 
     @field_validator("secret_env", "username_env")
     @classmethod
@@ -127,12 +147,43 @@ def effective_allowed_hosts(cfg: CmsConfig) -> set[str]:
     return env_hosts & cfg_hosts if cfg_hosts else env_hosts
 
 
+# ``${CMS_NAME}`` or ``${CMS_NAME:-default}`` in the YAML is replaced from the environment (.env).
+_ENV_REF = re.compile(r"\$\{(?P<name>[A-Z0-9_]+)(?::-(?P<default>[^}]*))?\}")
+# Secrets are never interpolated into the mapping (it is shown in the admin dashboard and logs);
+# they are referenced by env var *name* only (``secret_env``).
+_SECRET_NAME = re.compile(r"KEY|SECRET|TOKEN|PASSWORD|PASS|USER|CREDENTIAL", re.IGNORECASE)
+
+
+def _interpolate(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: _interpolate(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_interpolate(v) for v in value]
+    if not isinstance(value, str):
+        return value
+
+    def sub(m: re.Match[str]) -> str:
+        name = m.group("name")
+        if not name.startswith("CMS_") or _SECRET_NAME.search(name[4:]):
+            raise ValueError(f"cms_mapping.yaml may only reference non-secret CMS_* variables, not {name}")
+        env = os.environ.get(name, "")
+        return env if env != "" else (m.group("default") or "")
+
+    return _ENV_REF.sub(sub, value)
+
+
 def load_yaml_config(path: str | Path) -> CmsConfig:
+    """Load the mapping; connection values come from the environment (``${CMS_...}`` placeholders)."""
     with open(path, encoding="utf-8") as fh:
-        data = yaml.safe_load(fh)
+        data = _interpolate(yaml.safe_load(fh))
+    conn = data.setdefault("connection", {})
     base = os.environ.get("CMS_BASE_URL")
     if base:
-        data.setdefault("connection", {})["base_url"] = base
+        conn["base_url"] = base
+    # Mock flag: explicit true/false, or "auto"/empty = the bundled mock CMS host.
+    flag = str(conn.get("is_mock", "auto")).strip().lower()
+    if flag in {"", "auto"}:
+        conn["is_mock"] = (urlparse(str(conn.get("base_url", ""))).hostname or "") == "mock-cms"
     return CmsConfig.model_validate(data)
 
 

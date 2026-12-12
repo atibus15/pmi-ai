@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/agents/tools.py)
+#   Purpose   : Unified tool registry (MCP CMS tools + internal tools) and the secure
+#               ToolExecutor: allowlist, permission, schema validation, timeout, audit.
+#   Data flow : DF-2 -> DF-3, DF-5, DF-6
+#   Input     : ToolCall from the LLM
+#   Output    : ToolOutcome, tool_executions rows, sources
+#   Used by   : agents/orchestrator.py, api/v1/admin.py (tool tester)
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Unified tool registry (MCP CMS tools + internal tools) and secure executor.
 
 The LLM only ever sees tools that are (a) allowed for the active agent capability and (b) permitted
@@ -15,7 +25,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Annotated, Any
 
 import jsonschema
 from pydantic import BaseModel, Field, ValidationError
@@ -40,14 +50,20 @@ MCP_TOOL_PERMISSIONS = {name: P.CMS_READ for name in CMS_TOOL_NAMES} | {
     "get_device_metrics": P.CMS_DIAGNOSE,
 }
 
+# Raw ScentXP session records are only for the report engine and calculate_session_metrics: the LLM gets
+# computed figures, never records to count itself.
+REPORT_ENGINE_ONLY_TOOLS = {"list_table_sessions"}
+_LLM_CMS_TOOLS = set(CMS_TOOL_NAMES) - REPORT_ENGINE_ONLY_TOOLS
+
 CAPABILITY_TOOLS: dict[str, set[str]] = {
     "technical_support": {"search_support_knowledge", "get_known_issue", "get_support_document"},
-    "operations": set(CMS_TOOL_NAMES) - {"get_device_logs", "get_device_metrics"}
-    | {"get_report_templates", "get_report_status", "calculate_report_metrics"},
-    "diagnostics": set(CMS_TOOL_NAMES) | {"search_support_knowledge", "get_known_issue"},
+    "operations": _LLM_CMS_TOOLS - {"get_device_logs", "get_device_metrics"}
+    | {"get_report_templates", "get_report_status", "calculate_report_metrics", "calculate_session_metrics"},
+    "diagnostics": _LLM_CMS_TOOLS | {"search_support_knowledge", "get_known_issue"},
     "reporting": {
         "get_report_templates",
         "calculate_report_metrics",
+        "calculate_session_metrics",
         "generate_report",
         "get_report_status",
         "get_report_download",
@@ -65,6 +81,9 @@ class ToolContext:
     agent_execution_id: uuid.UUID | None = None
     sources: list[dict[str, Any]] = field(default_factory=list)
     reports: list[dict[str, Any]] = field(default_factory=list)
+    # Trusted application note for the answer prompt, built from the final sources (e.g. which Pod
+    # action buttons will be shown). Set by the chat service; never derived from user input alone.
+    answer_note: Callable[[list[dict[str, Any]]], str] | None = None
 
     def add_source(self, src: dict[str, Any]) -> int:
         for existing in self.sources:
@@ -122,11 +141,24 @@ class MetricsArgs(BaseModel):
     sla_target: float = Field(default=99.0, ge=50, le=100)
 
 
+_POD_PATTERN = r"^(1A|1B|2A|2B|3A|3B)$"
+
+
+class SessionMetricsArgs(BaseModel):
+    start: date | None = Field(default=None, description="Period start (YYYY-MM-DD, store time); default 7 days ago")
+    end: date | None = Field(default=None, description="Period end inclusive (YYYY-MM-DD); default yesterday")
+    pods: list[Annotated[str, Field(pattern=_POD_PATTERN)]] = Field(
+        default_factory=list, max_length=6, description="Pods to include (1A-3B); empty = all Pods")
+    compare_previous: bool = Field(default=True, description="Also compute the previous period of the same length")
+
+
 class GenerateReportArgs(BaseModel):
     report_type: str = Field(description="One of the report types from get_report_templates")
     start: date | None = None
     end: date | None = None
     site_ids: list[str] = Field(default_factory=list, max_length=20)
+    pods: list[Annotated[str, Field(pattern=_POD_PATTERN)]] = Field(
+        default_factory=list, max_length=6, description="ScentXP session reports: Pods (1A-3B); empty = all")
     formats: list[str] = Field(default_factory=lambda: ["pdf", "xlsx"])
     title: str | None = Field(default=None, max_length=200)
 
@@ -246,6 +278,35 @@ async def _calculate_metrics(ctx: ToolContext, args: MetricsArgs) -> dict[str, A
                                             "data_quality": data.quality_notes, "mock_data": data.is_mock}}
 
 
+async def _calculate_session_metrics(ctx: ToolContext, args: SessionMetricsArgs) -> dict[str, Any]:
+    """ScentXP session figures computed by the analytics engine (app.reporting.sessions)."""
+    from app.reporting.sessions import SessionDataError, analyze_sessions, collect_sessions, session_findings
+    from app.reporting.spec import ReportSpec, ReportType
+
+    today = datetime.now(UTC).date()
+    try:
+        spec = ReportSpec(report_type=ReportType.SCENTXP_SESSIONS, period_start=args.start or today - timedelta(days=7),
+                          period_end=args.end or today - timedelta(days=1), pods=args.pods,
+                          compare_previous=args.compare_previous, formats=["html"])
+    except (ValueError, ValidationError) as exc:
+        return {"error": f"Invalid period or Pods: {exc}"}
+    try:
+        data = await collect_sessions(spec, ctx.principal, ctx.mcp, include_previous=args.compare_previous)
+    except SessionDataError as exc:
+        return {"error": str(exc)}
+    a = analyze_sessions(data, spec)
+    return {
+        "data": {"location": data.location, "period": f"{spec.period_start} to {spec.period_end}", "timezone": a["timezone"],
+                 "pods": spec.pods or "all", "kpis": a["kpis"], "previous_period": a["previous"],
+                 "comparison": a["comparison"], "by_pod": a["pods"], "funnel": a["funnel"],
+                 "top_flavors": a["flavors"][:10], "top_categories": a["categories"][:8], "by_pod_type": a["pod_types"],
+                 "busiest_hours": sorted(a["hourly"], key=lambda h: -h["sessions"])[:5],
+                 "findings": session_findings(a)},
+        "meta": {"source": "computed", "definitions": a["formulas"], "data_quality": [*data.quality_notes, *a["notes"]],
+                 "mock_data": data.is_mock, "data_as_of": data.data_as_of},
+    }
+
+
 async def _generate_report(ctx: ToolContext, args: GenerateReportArgs) -> dict[str, Any]:
     from app.reporting.service import create_report
     from app.reporting.spec import ReportSpec, ReportType
@@ -257,6 +318,7 @@ async def _generate_report(ctx: ToolContext, args: GenerateReportArgs) -> dict[s
             period_start=args.start or today - timedelta(days=7),
             period_end=args.end or today - timedelta(days=1),
             site_ids=args.site_ids,
+            pods=args.pods,
             formats=args.formats,  # type: ignore[arg-type]
             title=args.title,
         )
@@ -301,7 +363,12 @@ INTERNAL_TOOLS: dict[str, InternalTool] = {
                      _report_templates),
         InternalTool("calculate_report_metrics", "Calculate authoritative KPIs (availability, MTTR, MTBF, SLA) for a "
                      "period using the analytics engine.", MetricsArgs, P.REPORTS_CREATE, _calculate_metrics),
-        InternalTool("generate_report", "Queue generation of a PDF/Excel/HTML report.", GenerateReportArgs,
+        InternalTool("calculate_session_metrics", "ScentXP customer session figures for a period and Pods, computed "
+                     "by the analytics engine: sessions, scent releases and fire rate, journey funnel, per-Pod table, "
+                     "top flavours and categories, busiest hours, comparison with the previous period.",
+                     SessionMetricsArgs, P.CMS_READ, _calculate_session_metrics),
+        InternalTool("generate_report", "Queue generation of a PDF/Excel/HTML report (report_type scentxp_sessions "
+                     "for ScentXP customer sessions, with optional pods).", GenerateReportArgs,
                      P.REPORTS_CREATE, _generate_report),
         InternalTool("get_report_status", "Get the status/progress of a report.", ReportIdArgs, P.CHAT_USE,
                      _report_status),
@@ -325,7 +392,7 @@ class ToolRegistry:
             log.warning("mcp_discovery_failed", error=str(exc)[:200])
             return
         for t in tools:
-            if t.name in CMS_TOOL_NAMES:
+            if t.name in _LLM_CMS_TOOLS:
                 self._mcp_schemas[t.name] = ToolSpec(t.name, t.description[:1000], t.input_schema)
 
     def permission_for(self, name: str) -> str | None:

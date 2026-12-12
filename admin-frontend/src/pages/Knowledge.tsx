@@ -1,7 +1,17 @@
+// --------------------------------------------------------------------------------------------
+// FILE DEFINITION  (admin-frontend/src/pages/Knowledge.tsx)
+//   Purpose   : Knowledge document upload/status/versions/reindex/delete and retrieval testing
+//               with relevance signals.
+//   Data flow : DF-4, DF-5
+//   Input     : files, queries
+//   Output    : upload/search results
+//   Used by   : App.tsx
+//   See docs/data-flow.md for the diagrams of each flow.
+// --------------------------------------------------------------------------------------------
 import { useEffect, useState, type FormEvent } from "react";
 import { can, useMe } from "../App";
 import { api, fmt } from "../api";
-import { Badge, Empty, ErrorBox, Modal, Notice, PageHeader, useAsync } from "../ui";
+import { attempt, Badge, Empty, ErrorBox, Modal, Notice, PageHeader, useAsync } from "../ui";
 
 export default function Knowledge() {
   const me = useMe();
@@ -93,7 +103,7 @@ function Documents({ manage }: { manage: boolean }) {
             {(data ?? []).map((d) => (
               <tr key={d.id}>
                 <td>
-                  <button className="text-left font-medium text-brand hover:underline" onClick={async () => setDetail(await api(`/api/v1/knowledge/documents/${d.id}`))}>{d.filename}</button>
+                  <button className="text-left font-medium text-brand hover:underline" onClick={attempt(async () => setDetail(await api(`/api/v1/knowledge/documents/${d.id}`)), setErr)}>{d.filename}</button>
                   <div className="text-xs text-slate-500">{d.title}</div>
                 </td>
                 <td><Badge value={d.status} />{d.error && <div className="text-xs text-red-600">{d.error}</div>}</td>

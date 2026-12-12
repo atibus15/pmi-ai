@@ -1,0 +1,100 @@
+PMIJ Support Matrix v1 (TouchMedia, Ginza) - ScentXP - scent device
+Split by category from PMIJ-Support-Matrix-v1.txt (matrix_version 1.0.0, prepared 2026-09-17,
+status: review_ready_not_deployed). Sources: support SOW Annex A-D (working document; SLA commercial
+terms proposed, not activated) and call notes of 2026-09-17. Related files: PMIJ-Support-Matrix-v1-*.txt
+(hardware, software, scentxp, operating-system, general).
+This preamble is not indexed. Each block below is one knowledge issue in the structured format.
+Location rule: every issue applies to all Pods (1A, 1B, 2A, 2B, 3A, 3B) unless its PRODUCT line names a
+specific Pod. Location-specific entries are used only when the report names that Pod.
+
+ISSUE_ID: TM-SCENT-ABSENT-DELAYED
+TITLE: Scent absent or delayed
+CATEGORY: scentxp
+PRODUCT: ScentXP scent device (TouchMedia station, Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- A selected scent is not dispensed, or is dispensed later than expected (for example, a scent delayed by several seconds).
+- Priority guidance: P1/P2 depending on impact.
+POSSIBLE_CAUSES:
+- Not documented in the approved matrix. Do not infer a cause from smell or from recovery alone.
+- See "Scent UI versus direct trigger comparison" for how to interpret test results.
+RESOLUTION:
+Suggested first reply: "Thanks for reporting scent absent or delayed. Which table and Pod are affected, what is the impact, and when did it occur? We will guide the appropriate checks."
+Evidence request: only if the report has no uploaded photo or video, add to the reply: "Please share a photo or short video if practical." If a photo or video is already uploaded, do not ask for one; review it and refer to it instead.
+Steps are conditional, not a mandatory reset script: skip checks already completed, preserve evidence before recovery where practical, and stop once resolved or unsafe.
+1. Record (store or support): Record physical table and Pod, current application/version, symptom, time and timezone, impact, SKU/scent and evidence (use any uploaded photo or video; request one only if none was uploaded). Do not delay urgent escalation to complete fields.
+2. UI scent test (store, guided by support): Test the reported scent through the UI. Record scent code, physical Pod, trigger time and observed dispensing time.
+3. Direct scent trigger (authorised technician only): Using authorised diagnostic access, directly trigger the same scent on the same device. Record command and dispensing times. Never ask store staff to access internal diagnostic controls.
+4. ScentXP recovery (store, guided by support, under the supplier-approved procedure): If the issue occurs, apply the approved ScentXP power-cycle procedure. Recovery takes more than three minutes; wait until fully ready before retesting. This is distinct from the station restart. Record the result before and after recovery.
+5. Escalate (support): Record findings, unresolved questions, owner and next update. Escalate persistent, recurring or unsafe conditions. Do not promise repair time or dispatch.
+Technical follow-up (TouchMedia, not store staff): Compare UI and direct-trigger evidence. Correct supported interface faults. Route verified correct-trigger device failures to ScentXP; do not infer cause from smell or recovery alone.
+VERIFICATION:
+- Confirm the affected function works and record user verification.
+- Recurrence remains reportable; temporary recovery is not a confirmed root cause.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-SCENT-UI-DIRECT-COMPARISON
+TITLE: Scent UI versus direct trigger comparison (interpreting scent test results)
+CATEGORY: scentxp
+PRODUCT: ScentXP scent device (TouchMedia station, Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- Scent tests have been run through the UI and by direct trigger, and the results need to be interpreted.
+POSSIBLE_CAUSES:
+- No single result proves a root cause; each finding only points to the next line of investigation.
+RESOLUTION:
+Prerequisites for a valid comparison:
+- Same confirmed scent code and physical device.
+- Record device readiness and test conditions.
+- Authorised direct trigger access (authorised technician only; never store staff).
+Interpretation:
+- UI delayed, direct trigger immediate: investigate application, integration, command timing and test conditions. Not yet proof of application root cause.
+- Both delayed: investigate device and shared communication path; refer evidence to ScentXP when correct command delivery is confirmed.
+- No scent detected: verify mapping and installed scent with authorised supplier/site evidence. Absence of smell does not establish cartridge absence.
+- Recovery temporarily resolves the issue: record as recovered, cause unconfirmed. Track recurrence.
+After recovery: repeat UI and direct tests under comparable conditions. Compare another confirmed comparable Pod if authorised.
+VERIFICATION:
+- Test conditions, scent code, physical Pod, trigger and dispensing times are recorded for both tests.
+- The outcome is recorded as observed facts, separate from hypotheses.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-SCENTXP-RECOVERY-WAIT
+TITLE: ScentXP recovery takes more than three minutes - when to retest
+CATEGORY: scentxp
+PRODUCT: ScentXP scent device (TouchMedia station, Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- The ScentXP device has been power-cycled (recovery procedure) and staff ask whether they can test yet, for example after three minutes.
+POSSIBLE_CAUSES:
+- The stated ScentXP recovery time is more than three minutes; testing earlier can give a false result.
+RESOLUTION:
+1. Wait until the ScentXP device is fully ready before retesting; recovery takes more than three minutes.
+2. The ScentXP power-cycle is the supplier-approved procedure and is distinct from the station restart (Power OFF / Power ON of the station).
+3. Record the result before and after recovery.
+VERIFICATION:
+- The device is fully ready before the retest, and results before and after recovery are recorded.
+LAST_UPDATED: 2026-09-17
+
+---
+
+ISSUE_ID: TM-SCENT-CODE-VS-SLOT
+TITLE: Scent code is not a physical slot number
+CATEGORY: scentxp
+PRODUCT: ScentXP scent device (TouchMedia station, Ginza)
+ERROR_CODE: N/A
+SYMPTOMS:
+- A scent code is being treated as a physical slot or cartridge position (for example "scent code 16, so slot 16 is empty").
+POSSIBLE_CAUSES:
+- Scent codes and physical slots are different identifiers; the mapping between them must be verified per device.
+RESOLUTION:
+1. Keep the scent code distinct from the physical slot.
+2. Never interpret a scent code as a physical slot without a verified device mapping.
+3. Verify mapping and installed scent with authorised supplier/site evidence. Absence of smell does not establish cartridge absence.
+4. New scent mapping requires separate approval.
+VERIFICATION:
+- Any slot or cartridge statement is backed by a verified device mapping.
+LAST_UPDATED: 2026-09-17

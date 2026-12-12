@@ -1,4 +1,14 @@
 #!/bin/sh
+
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (scripts/generate-secrets.sh)
+#   Purpose   : Prints strong random secrets for a production .env.
+#   Data flow : DF-0
+#   Input     : -
+#   Output    : KEY=value lines
+#   Used by   : make secrets
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 # Prints strong random values for every secret in .env.production.example.
 set -eu
 gen() { openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }

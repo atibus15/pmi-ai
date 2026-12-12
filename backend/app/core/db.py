@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/core/db.py)
+#   Purpose   : Async SQLAlchemy engine/session management: request-scoped sessions for the API
+#               and fresh NullPool sessions for Celery tasks.
+#   Data flow : DF-0 (persistence for every flow)
+#   Input     : DATABASE_URL
+#   Output    : AsyncSession
+#   Used by   : API dependencies (get_db), services, workers, bootstrap
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 """Async SQLAlchemy engine and session management."""
 
 from __future__ import annotations

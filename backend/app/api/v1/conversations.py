@@ -1,3 +1,13 @@
+# --------------------------------------------------------------------------------------------
+# FILE DEFINITION  (backend/app/api/v1/conversations.py)
+#   Purpose   : Conversation list/create/get/rename/archive/delete and message feedback, with
+#               ownership checks.
+#   Data flow : DF-2
+#   Input     : conversation ids, feedback
+#   Output    : conversation/message JSON
+#   Used by   : widget history, admin Conversations page
+#   See docs/data-flow.md for the diagrams of each flow.
+# --------------------------------------------------------------------------------------------
 from __future__ import annotations
 
 import uuid

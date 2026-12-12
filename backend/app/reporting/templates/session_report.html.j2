@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+{% if interactive %}<script>{{ plotly_js | safe }}</script>{% endif %}
+<style>
+  @page { size: A4; margin: 16mm 14mm 18mm 14mm;
+          @bottom-left { content: "{{ title_css }}"; font-size: 8pt; color: #64748B; }
+          @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; color: #64748B; } }
+  :root { --navy: #132B40; --teal: #0F766E; --bg: #F8FAFC; --muted: #64748B; --border: #E2E8F0; }
+  * { box-sizing: border-box; }
+  body { font-family: "DejaVu Sans", Inter, "Segoe UI", Arial, sans-serif; color: #0F172A; font-size: 10pt;
+         margin: 0; background: {% if interactive %}var(--bg){% else %}white{% endif %}; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: {% if interactive %}24px{% else %}0{% endif %}; }
+  header.cover { background: var(--navy); color: white; padding: 22px 26px; border-radius: 8px; margin-bottom: 18px; }
+  header.cover h1 { margin: 0 0 6px; font-size: 20pt; }
+  header.cover .sub { color: #99F6E4; font-size: 10pt; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 8pt; font-weight: bold; }
+  .badge.mock { background: #FEF3C7; color: #92400E; }
+  h2 { color: var(--navy); border-bottom: 2px solid var(--teal); padding-bottom: 4px; margin-top: 22px; font-size: 13pt; }
+  .kpis { display: flex; flex-wrap: wrap; gap: 10px; }
+  .kpi { flex: 1 1 140px; background: white; border: 1px solid var(--border); border-left: 4px solid var(--teal);
+         border-radius: 6px; padding: 10px 12px; }
+  .kpi .v { font-size: 16pt; font-weight: bold; color: var(--navy); }
+  .kpi .l { font-size: 8pt; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .kpi .d { font-size: 8pt; }
+  .up { color: #047857; } .down { color: #B91C1C; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 8.5pt; background: white; }
+  th { background: var(--navy); color: white; text-align: left; padding: 5px 6px; }
+  td { padding: 4px 6px; border-bottom: 1px solid var(--border); }
+  tr:nth-child(even) td { background: #F1F5F9; }
+  .chart { margin: 8px 0; page-break-inside: avoid; background: white; border-radius: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 12px; }
+  ul.findings li { margin-bottom: 4px; }
+  .note { background: #FFFBEB; border: 1px solid #FDE68A; padding: 8px 10px; border-radius: 6px; font-size: 9pt; }
+  .doc { border-left: 3px solid #94A3B8; padding: 6px 10px; background: #F8FAFC; margin: 8px 0; page-break-inside: avoid; }
+  .muted { color: var(--muted); font-size: 8.5pt; }
+  .cols { display: flex; gap: 14px; flex-wrap: wrap; } .cols > div { flex: 1 1 300px; }
+  section { page-break-inside: auto; }
+</style>
+</head>
+<body><div class="wrap">
+<header class="cover">
+  <h1>{{ title }}</h1>
+  <div class="sub">{{ period }} · Location: {{ location }} · Pods: {{ scope }} · Times in {{ a.timezone }} · Generated {{ generated_at }}{% if data_as_of %} · CMS data as of {{ data_as_of }}{% endif %}</div>
+  {% if is_mock %}<div style="margin-top:8px"><span class="badge mock">MOCK DATA — development environment</span></div>{% endif %}
+</header>
+
+<section>
+<h2>Executive summary</h2>
+<p>{{ summary }}</p>
+{% if narrative_source == "ai" %}<p class="muted">Narrative drafted by AI from the computed metrics below; all figures are calculated by the analytics engine.</p>
+{% elif narrative_source == "template" %}<p class="muted">Narrative generated from a deterministic template; all figures are calculated by the analytics engine.</p>{% endif %}
+</section>
+
+<section>
+<h2>Key figures</h2>
+<div class="kpis">
+{% for k in kpi_cards %}
+  <div class="kpi"><div class="l">{{ k.label }}</div><div class="v">{{ k.value }}</div>
+  {% if k.delta %}<div class="d {{ k.trend }}">{{ k.delta }} vs previous</div>{% endif %}</div>
+{% endfor %}
+</div>
+</section>
+
+<section>
+<h2>Key findings</h2>
+<ul class="findings">{% for f in findings %}<li>{{ f }}</li>{% endfor %}</ul>
+</section>
+
+<section>
+<h2>Charts</h2>
+{% if interactive %}<div class="grid">{% for c in charts %}<div class="chart">{{ c | safe }}</div>{% endfor %}</div>
+{% else %}{% for c in charts %}<div class="chart">{{ c | safe }}</div>{% endfor %}{% endif %}
+</section>
+
+<section><h2>By Pod</h2>
+<table><tr><th>Pod</th><th>Sessions</th><th>Fired</th><th>Fire rate %</th><th>Releases</th><th>Completion %</th><th>Quick exit %</th><th>Median (s)</th><th>Top flavour</th></tr>
+{% for p in a.pods %}<tr><td>{{ p.pod }}</td><td>{{ p.sessions }}</td><td>{{ p.fired_sessions }}</td><td>{{ p.fire_rate_pct if p.fire_rate_pct is not none else "—" }}</td><td>{{ p.scent_releases }}</td><td>{{ p.completion_rate_pct if p.completion_rate_pct is not none else "—" }}</td><td>{{ p.quick_exit_pct if p.quick_exit_pct is not none else "—" }}</td><td>{{ p.median_duration_s if p.median_duration_s is not none else "—" }}</td><td>{{ p.top_flavor or "" }}</td></tr>{% endfor %}
+</table></section>
+
+<section><h2>Customer journey</h2>
+<table><tr><th>Step</th><th>Sessions</th><th>% of started</th><th>% of previous step</th></tr>
+{% for f in a.funnel %}<tr><td>{{ f.stage }}</td><td>{{ f.sessions }}</td><td>{{ f.pct_of_started if f.pct_of_started is not none else "—" }}</td><td>{{ f.pct_of_previous_step if f.pct_of_previous_step is not none else "—" }}</td></tr>{% endfor %}
+</table></section>
+
+<section><h2>Flavours and categories</h2>
+<div class="cols">
+<div><table><tr><th>Flavour released</th><th>Releases</th><th>Share %</th></tr>
+{% for f in a.flavors[:15] %}<tr><td>{{ f.flavor }}</td><td>{{ f.scent_releases }}</td><td>{{ f.share_pct }}</td></tr>{% else %}<tr><td colspan="3" class="muted">No scent releases.</td></tr>{% endfor %}
+</table></div>
+<div><table><tr><th>Category chosen</th><th>Sessions</th><th>Share %</th></tr>
+{% for c in a.categories[:15] %}<tr><td>{{ c.category }}</td><td>{{ c.sessions }}</td><td>{{ c.share_pct }}</td></tr>{% else %}<tr><td colspan="3" class="muted">No categories recorded.</td></tr>{% endfor %}
+</table>
+{% if a.intensity %}<table><tr><th>Intensity</th><th>Releases</th><th>Share %</th></tr>
+{% for i in a.intensity %}<tr><td>{{ i.intensity }}</td><td>{{ i.scent_releases }}</td><td>{{ i.share_pct }}</td></tr>{% endfor %}</table>{% endif %}
+</div></div></section>
+
+<section><h2>Pod types and languages</h2>
+<div class="cols">
+<div><table><tr><th>Pod type</th><th>Sessions</th><th>Fired</th><th>Fire rate %</th></tr>
+{% for p in a.pod_types %}<tr><td>{{ p.pod_type }}</td><td>{{ p.sessions }}</td><td>{{ p.fired_sessions }}</td><td>{{ p.fire_rate_pct }}</td></tr>{% endfor %}
+</table></div>
+<div><table><tr><th>Language</th><th>Sessions</th><th>Share %</th></tr>
+{% for x in a.languages %}<tr><td>{{ x.language }}</td><td>{{ x.sessions }}</td><td>{{ x.share_pct }}</td></tr>{% endfor %}
+</table></div></div></section>
+
+{% if a.products %}<section><h2>Products shown to customers</h2>
+<table><tr><th>Product</th><th>Shown as</th><th>Times</th></tr>
+{% for p in a.products[:15] %}<tr><td>{{ p.product }}</td><td>{{ p.shown_as }}</td><td>{{ p.times }}</td></tr>{% endfor %}
+</table>{% if a.products|length > 15 %}<p class="muted">The full list is in the Excel export.</p>{% endif %}</section>{% endif %}
+
+{% if recommendations %}<section><h2>Suggestions</h2>
+{% for r in recommendations %}<div class="doc"><strong>General suggestion (not from documentation):</strong> {{ r.text }}</div>{% endfor %}
+</section>{% endif %}
+
+<section><h2>Data quality notes</h2>
+{% if data_quality %}<div class="note"><ul>{% for n in data_quality %}<li>{{ n }}</li>{% endfor %}</ul></div>
+{% else %}<p class="muted">No data quality issues detected.</p>{% endif %}
+</section>
+
+<section><h2>Definitions</h2>
+<table><tr><th>Metric</th><th>Definition</th></tr>{% for k, v in a.formulas.items() %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}</table>
+<p class="muted">Data source: PMIJ CMS ScentXP sessions via MCP ({{ record_counts }}). Snapshot hash: {{ snapshot_hash[:16] }}. Report ID: {{ report_id }}.</p>
+</section>
+</div></body></html>
