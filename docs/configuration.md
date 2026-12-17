@@ -70,6 +70,20 @@ All configuration is environment-based (`.env` → Compose → containers). Deve
 `REPORT_DEFAULT_SLA_TARGET` (99.0), `REPORT_MAX_PERIOD_DAYS` (366), `WORKER_CONCURRENCY` (2),
 `API_WORKERS` (prod, 2). Retention values can also be changed at runtime in **Admin → Settings**.
 
+## LINE/Telegram support tickets (tmsupport, DF-10)
+
+`TMSUPPORT_ENABLED` (false). Telegram: `TMSUPPORT_TELEGRAM_BOT_TOKEN`, `TMSUPPORT_TELEGRAM_ADMIN_IDS` (comma
+separated numeric ids). LINE: `TMSUPPORT_LINE_CHANNEL_ACCESS_TOKEN`, `TMSUPPORT_LINE_CHANNEL_SECRET`,
+`TMSUPPORT_LINE_ADMIN_IDS` (U… ids); webhook URL `<TMSUPPORT_PUBLIC_BASE_URL>/webhooks/line`.
+`TMSUPPORT_PUBLIC_BASE_URL` (empty = `PUBLIC_BASE_URL`; must be public https for LINE webhooks and media).
+Translation/transcription: `OPENAI_API_KEY`, `TMSUPPORT_TRANSLATION_MODEL`
+(gpt-4o-mini), `TMSUPPORT_TRANSCRIPTION_MODEL` (gpt-4o-mini-transcribe), `TMSUPPORT_TRANSCRIPTION_FALLBACK_MODEL`
+(gpt-4o-transcribe). `TMSUPPORT_MIN_CONFIDENCE` (0.55) for automatic guidance, `TMSUPPORT_MAX_MEDIA_BYTES` (20 MB),
+`TMSUPPORT_WEBHOOK_RATE_LIMIT_PER_MINUTE` (600). Only one process may poll a Telegram bot token: the api process
+holding the Redis lock `tmsupport:leader` polls; stop any other bot using the same token. Bot admins from `.env`
+are always admins; other bot accounts are managed in **Support desk → Accounts & requests**. Import the old
+standalone bot's data once with `python -m app.tmsupport.import_sqlite <tickets.db> --media-dir <media>`.
+
 ## Runtime settings (Admin → Settings)
 
 `assistant.suggested_questions`, `assistant.welcome_message`, `assistant.branding`,

@@ -42,6 +42,7 @@ class PmijAiService
     %r{\A/api/v1/reports(/[0-9a-f\-]{36})?\z},
     %r{\A/api/v1/reports/[0-9a-f\-]{36}/(cancel|retry)\z},
     %r{\A/api/v1/reports/[0-9a-f\-]{36}/files/[0-9a-f\-]{36}/download\z},
+    %r{\A/api/v1/reports/[0-9a-f\-]{36}/files/[0-9a-f\-]{36}/preview\z},
   ].freeze
 
   OPEN_TIMEOUT = 5

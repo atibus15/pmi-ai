@@ -1,7 +1,7 @@
 // --------------------------------------------------------------------------------------------
 // FILE DEFINITION  (admin-frontend/src/pages/Assistant.tsx)
-//   Purpose   : Inline streaming assistant with tool activity, sources, report attachments and
-//               page-context simulation.
+//   Purpose   : Inline streaming assistant with tool activity, sources, report attachments (with an
+//               in-page PDF/HTML preview) and page-context simulation.
 //   Data flow : DF-2
 //   Input     : user input, SSE events
 //   Output    : rendered conversation
@@ -11,6 +11,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, download, newRequestId, streamChat } from "../api";
 import { attempt, Badge, ErrorBox, PageHeader, renderMarkdown } from "../ui";
+
+/** Formats shown in the preview panel (XLSX is download only); the first one present opens by default. */
+const PREVIEW_FORMATS = ["pdf", "html"];
+const previewable = (a: any): any[] => (a.status === "completed" ? (a.files || []) : [])
+  .filter((f: any) => f.file_id && PREVIEW_FORMATS.includes(f.format))
+  .sort((x: any, y: any) => PREVIEW_FORMATS.indexOf(x.format) - PREVIEW_FORMATS.indexOf(y.format));
+
+interface Preview { reportId: string; title: string; files: any[]; fileId: string }
 
 interface Turn {
   role: "user" | "assistant";
@@ -31,6 +39,7 @@ export default function Assistant() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const requestRef = useRef<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -181,7 +190,7 @@ export default function Assistant() {
       <PageHeader title="AI assistant" subtitle="Streaming chat with tool activity, citations and report attachments"
         actions={<button className="btn-secondary" onClick={reset}>New conversation</button>} />
       <ErrorBox error={error} />
-      <div className="grid gap-4 lg:grid-cols-[1fr_260px]">
+      <div className={`grid gap-4 ${preview ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]" : "lg:grid-cols-[1fr_260px]"}`}>
         <div className="card flex h-[70vh] flex-col p-0">
           <div className="flex-1 space-y-4 overflow-y-auto p-5" aria-live="polite">
             {!turns.length && (
@@ -226,6 +235,11 @@ export default function Assistant() {
                       <div className="mt-1 h-1.5 rounded bg-slate-200"><div className="h-full rounded bg-brand" style={{ width: `${a.progress ?? 5}%` }} /></div>
                     )}
                     <div className="mt-1 flex gap-2">
+                      {previewable(a).length > 0 && (
+                        <button className="btn-secondary px-2 py-0.5 text-xs" aria-label={`Preview ${a.title || "report"}`}
+                          onClick={() => setPreview({ reportId: a.report_id, title: a.title || "Report", files: previewable(a),
+                            fileId: previewable(a)[0].file_id })}>Preview</button>
+                      )}
                       {(a.files || []).map((f: any) => (
                         <button key={f.file_id} className="btn-primary px-2 py-0.5 text-xs" onClick={attempt(() => download(f.download_url, f.filename), setError)}>{f.format.toUpperCase()}</button>
                       ))}
@@ -246,6 +260,9 @@ export default function Assistant() {
               : <button className="btn-primary" disabled={!input.trim()}>Send</button>}
           </form>
         </div>
+        {preview ? (
+          <ReportPreview preview={preview} onSelect={(fileId) => setPreview({ ...preview, fileId })} onClose={() => setPreview(null)} />
+        ) : (
         <div className="card h-fit">
           <h2 className="mb-1 font-semibold text-navy">Page context</h2>
           <p className="mb-3 text-xs text-slate-500">Simulates the CMS page the user is on. Identifiers are verified against your permissions.</p>
@@ -258,6 +275,7 @@ export default function Assistant() {
           ))}
           {conversationId && <p className="text-xs text-slate-400">Conversation {conversationId.slice(0, 8)}…</p>}
         </div>
+        )}
       </div>
     </>
   );
@@ -265,6 +283,7 @@ export default function Assistant() {
 
 // Pod action ("Reload app" / "Restart PC") offered by the backend under an answer. The Pod and function
 // are fixed server-side on the stored attachment; the click only confirms it (POST {confirm: true}).
+// Volume buttons (meta.confirm false) are sent on click, without the confirmation step.
 const ALL_PODS = ["1A", "1B", "2A", "2B", "3A", "3B"];
 const podsLabel = (pods: string[]) =>
   pods.length === 1 ? `Pod ${pods[0]}` : pods.join() === ALL_PODS.join() ? "all 6 Pods" : `Pods ${pods.join(", ")}`;
@@ -324,8 +343,10 @@ function PodActionCard({ action: a, onChange }: { action: any; onChange: (patch:
         </div>
       )}
       {!done && !confirming && (
-        <button className="btn-primary px-2 py-0.5 text-xs" disabled={multi && targets.length === 0} onClick={() => setConfirming(true)}>
-          {(a.status === "failed" || a.status === "partial") && !a.repeatable ? "Try again" : label}
+        // Volume buttons (confirm: false) send one step on click; every other action asks first.
+        <button className="btn-primary px-2 py-0.5 text-xs" disabled={(multi && targets.length === 0) || running}
+          onClick={() => (a.confirm === false ? void run() : setConfirming(true))}>
+          {running ? "Sending…" : (a.status === "failed" || a.status === "partial") && !a.repeatable ? "Try again" : label}
         </button>
       )}
       {!done && confirming && (
@@ -336,5 +357,51 @@ function PodActionCard({ action: a, onChange }: { action: any; onChange: (patch:
         </div>
       )}
     </div>
+  );
+}
+
+// Report preview panel. The dashboard authenticates with a bearer header, which an iframe cannot send, so
+// it asks for a short-lived preview link (bound to this user and file) and frames that URL. HTML reports are
+// sandboxed (scripts for the charts, no same-origin access); the browser's PDF viewer needs an unsandboxed
+// frame, and the PDF response carries no script.
+function ReportPreview({ preview, onSelect, onClose }: { preview: Preview; onSelect: (fileId: string) => void; onClose: () => void }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const file = preview.files.find((f) => f.file_id === preview.fileId) || preview.files[0];
+
+  useEffect(() => {
+    let live = true;
+    setSrc(null);
+    setFailed(null);
+    api<{ url: string }>(`/api/v1/reports/${preview.reportId}/files/${file.file_id}/preview-link`, { method: "POST" })
+      .then((r) => { if (live && r.url?.startsWith("/api/v1/")) setSrc(r.url); })
+      .catch((e) => { if (live) setFailed(e instanceof ApiError ? e.message : "Preview unavailable"); });
+    return () => { live = false; };
+  }, [preview.reportId, file.file_id]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <section className="card flex h-[70vh] flex-col p-0" aria-label="Report preview">
+      <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-2">
+        <h2 className="flex-1 truncate font-semibold text-navy" title={preview.title}>{preview.title}</h2>
+        {preview.files.length > 1 && preview.files.map((f) => (
+          <button key={f.file_id} aria-pressed={f.file_id === file.file_id}
+            className={`${f.file_id === file.file_id ? "btn-primary" : "btn-secondary"} px-2 py-0.5 text-xs`}
+            onClick={() => onSelect(f.file_id)}>{f.format.toUpperCase()}</button>
+        ))}
+        <button className="btn-secondary px-2 py-0.5 text-xs" aria-label="Close preview" onClick={onClose}>Close</button>
+      </div>
+      {failed ? <p className="p-4 text-sm text-red-700">Preview unavailable: {failed}</p>
+        : !src ? <p className="p-4 text-sm text-slate-500" role="status">Loading preview…</p>
+        : (
+          <iframe key={src} src={src} title={`${preview.title} (${file.format.toUpperCase()} preview)`} className="w-full flex-1 rounded-b-xl"
+            referrerPolicy="no-referrer" {...(file.format === "html" ? { sandbox: "allow-scripts" } : {})} />
+        )}
+    </section>
   );
 }

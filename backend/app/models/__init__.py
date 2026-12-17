@@ -30,6 +30,18 @@ from app.models.knowledge import (
 )
 from app.models.report import Report, ReportFile, ReportRun, ReportSchedule, ReportSnapshot, ReportTemplate
 from app.models.system import AuditLog, SystemSetting
+from app.models.tmsupport import (
+    TmAccount,
+    TmAssessment,
+    TmAttachment,
+    TmChatState,
+    TmLinkCode,
+    TmMessage,
+    TmOutbox,
+    TmRegistration,
+    TmResolution,
+    TmTicket,
+)
 
 __all__ = [
     "AgentExecution",
@@ -61,6 +73,16 @@ __all__ = [
     "RetrievalLog",
     "Role",
     "SystemSetting",
+    "TmAccount",
+    "TmAssessment",
+    "TmAttachment",
+    "TmChatState",
+    "TmLinkCode",
+    "TmMessage",
+    "TmOutbox",
+    "TmRegistration",
+    "TmResolution",
+    "TmTicket",
     "ToolExecution",
     "User",
     "UserSiteAccess",

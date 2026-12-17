@@ -83,7 +83,7 @@ def test_only_mentioned_step_is_offered(knx_enabled: None) -> None:
 
 
 KNX_SOURCE = {"content": "Functions: reload_app, restart_pc, shutdown_pc, volume_up / volume_down, load_aromatic, "
-                         "load_tobacco, load_regular."}
+                         "load_tobacco, load_menthol."}
 
 
 @pytest.mark.parametrize(("request_text", "answer", "functions"), [
@@ -114,24 +114,32 @@ def test_action_note_lists_shutdown_only_on_request(knx_enabled: None) -> None:
     ("2A", 'Use the "Volume up" or "Volume down" button below, one step per press.', ["volume_up", "volume_down"]),
     ("3A", "To switch Pod 3A, load aromatic with the button below.", ["load_aromatic"]),
     ("1B", 'Use the "Load tobacco" button below.', ["load_tobacco"]),
-    ("1A", "Click Load regular below.", ["load_regular"]),
+    ("1A", "Click Load regular below.", ["load_tobacco"]),  # regular is the same as tobacco
+    ("2B", "Use the Load menthol button below.", ["load_menthol"]),
     ("1A", "Do regular checks and note the tobacco scent code.", []),  # plain words are not a load step
 ])
 def test_all_knx_functions_can_be_offered(knx_enabled: None, pod: str, answer: str, functions: list[str]) -> None:
     out = pod_actions.suggest_actions(answer=answer, sources=[KNX_SOURCE], pods=pod, principal=_principal(P.POD_CONTROL))
     assert [a["meta"]["function"] for a in out] == functions
     assert all(a["meta"]["repeatable"] == a["meta"]["function"].startswith("volume_") for a in out)
+    # Only the volume buttons skip the confirmation step.
+    assert all(a["meta"]["confirm"] == (not a["meta"]["function"].startswith("volume_")) for a in out)
 
 
-LOAD_ANSWER = "Use Load aromatic, Load tobacco or Load regular below."
+def test_only_volume_buttons_skip_confirmation() -> None:
+    assert {f for f, spec in pod_actions.ACTIONS.items() if spec.get("confirm", True) is False} == {"volume_up",
+                                                                                                    "volume_down"}
+
+
+LOAD_ANSWER = "Use Load aromatic, Load tobacco or Load menthol below."
 
 
 @pytest.mark.parametrize(("pod", "functions"), [
-    ("1A", ["load_tobacco", "load_regular"]),  # tobacco or regular Pods
-    ("1B", ["load_tobacco", "load_regular"]),
-    ("2A", []),                                # menthol Pods: no load function
-    ("2B", []),
-    ("3A", ["load_aromatic"]),                 # aromatic Pods
+    ("1A", ["load_tobacco"]),   # tobacco (regular) Pods
+    ("1B", ["load_tobacco"]),
+    ("2A", ["load_menthol"]),   # menthol Pods
+    ("2B", ["load_menthol"]),
+    ("3A", ["load_aromatic"]),  # aromatic Pods
     ("3B", ["load_aromatic"]),
 ])
 def test_load_functions_follow_the_pod_type(knx_enabled: None, pod: str, functions: list[str]) -> None:
@@ -145,14 +153,15 @@ def test_load_button_for_several_pods_covers_only_matching_pods(knx_enabled: Non
                                       principal=_principal(P.POD_CONTROL))
     names = {a["meta"]["function"]: a["name"] for a in out}
     assert names == {"restart_pc": "Restart PC on all 6 Pods", "load_aromatic": "Load aromatic on Pods 3A, 3B",
-                     "load_tobacco": "Load tobacco on Pods 1A, 1B", "load_regular": "Load regular on Pods 1A, 1B"}
-    one = pod_actions.suggest_actions(answer=LOAD_ANSWER, sources=[KNX_SOURCE], pods=["2A", "3B"],
+                     "load_tobacco": "Load tobacco on Pods 1A, 1B", "load_menthol": "Load menthol on Pods 2A, 2B"}
+    one = pod_actions.suggest_actions(answer="Use Load aromatic below.", sources=[KNX_SOURCE], pods=["2A", "3B"],
                                       principal=_principal(P.POD_CONTROL))
     assert [(a["name"], a["meta"]["pod"], "pods" in a["meta"]) for a in one] == [("Load aromatic on Pod 3B", "3B", False)]
     note = pod_actions.action_note(sources=[KNX_SOURCE], pods=["2A", "3B"], principal=_principal(P.POD_CONTROL),
                                    open_names=[])
     assert '"Load aromatic on Pod 3B"' in note and "Load aromatic covers only Pod 3B (Pod type)" in note
-    assert '"Load tobacco on' not in note and "menthol Pods have no load button" in note
+    assert '"Load menthol on Pod 2A"' in note and '"Load tobacco on' not in note
+    assert "Regular is the same as tobacco" in note
     menthol = pod_actions.action_note(sources=[KNX_SOURCE], pods="2A", principal=_principal(P.POD_CONTROL),
                                       open_names=[], request="load tobacco on 2A")
     assert '"Load tobacco on' not in menthol and "not available on that Pod" in menthol

@@ -1,7 +1,7 @@
 # Data flow diagrams
 
 This document explains **how data moves through the platform**. Every source file carries a
-`FILE DEFINITION` header naming the flow(s) below that it belongs to (`DF-0` … `DF-9`), so you can
+`FILE DEFINITION` header naming the flow(s) below that it belongs to (`DF-0` … `DF-10`), so you can
 jump from a diagram to the code and back. Rendered SVG copies of each diagram are in
 [`docs/diagrams/`](diagrams/).
 
@@ -17,6 +17,7 @@ jump from a diagram to the code and back. Rendered SVG copies of each diagram ar
 | [DF-7](#df-7-scheduling--retention) | Scheduling & retention | Cron schedules create reports; old data is purged |
 | [DF-8](#df-8-administration--configuration) | Administration & configuration | Admin changes CMS mappings, providers, users, settings |
 | [DF-9](#df-9-observability--audit) | Observability & audit | Logs, metrics, usage, tool executions, audit trail |
+| [DF-10](#df-10-linetelegram-support-tickets-tmsupport) | LINE/Telegram support tickets | Bot message → translated ticket → automatic guidance → staff reply (bot or Support desk) |
 
 ---
 
@@ -327,6 +328,29 @@ flowchart LR
     USG & TE & AE & AU --> DASH["Admin dashboard:<br/>Overview, Usage, MCP, Audit"]
 ```
 
+## DF-10 LINE/Telegram support tickets (tmsupport)
+
+Off unless `TMSUPPORT_ENABLED`. Clients write in Japanese or English; every message is stored with its translation.
+Automatic guidance uses the DF-5 retriever with the relevance gate (no relevant chunk and no verified precedent →
+no guidance) and is always labelled automatic; vendor staff confirm the classification.
+
+```mermaid
+flowchart LR
+    TG["Telegram"] -- "getUpdates (long poll,<br/>leader api process)" --> BOT["app/tmsupport/bot.py<br/>per-user lock, one transaction"]
+    LN["LINE"] -- "POST /webhooks/line<br/>(signature checked)" --> BOT
+    BOT -- "OpenAI (direct)" --> TR["translation /<br/>transcription"]
+    BOT --> DB[("tmsupport_* tables")]
+    BOT -- "media" --> S3[("object storage<br/>tmsupport/media/")]
+    BOT -- "after commit" --> G["guidance.py<br/>assess_report (DF-5 RAG +<br/>verified precedents)"]
+    G --> DB
+    G & BOT -- "notify (retried outbox)" --> OUT["Telegram / LINE<br/>clients and staff"]
+    DESK["Support desk page<br/>tmsupport:view/reply/manage"] -- "/api/v1/tmsupport/*" --> ACT["actions.py<br/>reply, close + resolution,<br/>reopen, assign, approvals"]
+    BOT --> ACT
+    ACT --> DB
+    ACT -- "after commit" --> OUT
+    LN -- "GET /webhooks/line/media/&lt;token&gt;" --> S3
+```
+
 ---
 
 ## Where each flow lives in the code
@@ -343,6 +367,7 @@ flowchart LR
 | DF-7 | `workers/celery_app.py` → `workers/tasks.py` → `workers/scheduling.py` |
 | DF-8 | `admin-frontend/src/pages/*` → `api/v1/admin.py` → `api/internal.py` → `pmij_mcp/cms_config.py` |
 | DF-9 | `core/logging.py`, `core/metrics.py`, `services/usage.py`, `services/audit.py`, `api/health.py`, `infrastructure/monitoring/*` |
+| DF-10 | `tmsupport/telegram.py` / `tmsupport/line.py` → `tmsupport/bot.py` → `tmsupport/translation.py`, `tmsupport/media.py` → `tmsupport/actions.py` → `tmsupport/guidance.py` → `services/tmsupport.py` → `tmsupport/delivery.py`; `api/v1/tmsupport.py` ← `admin-frontend/src/pages/SupportDesk.tsx`; `tmsupport/runtime.py` (lifespan) |
 
 To refresh the per-file headers after adding or moving files, edit the mapping in
 `scripts/file_definitions.py` and run `python scripts/file_definitions.py`.

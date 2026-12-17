@@ -30,7 +30,7 @@ from app.reporting.sessions import (
     session_findings,
     session_narrative_template,
 )
-from app.reporting.spec import ReportSpec, ReportType, heuristic_report_spec
+from app.reporting.spec import ReportSpec, ReportType, heuristic_report_spec, reconcile_report_type
 from app.security.permissions import P, Principal
 
 
@@ -201,6 +201,31 @@ async def test_chat_tool_returns_computed_figures() -> None:
 def test_report_spec_detection(text: str, rtype: ReportType, pods: list[str]) -> None:
     spec = heuristic_report_spec(text)
     assert spec.report_type == rtype and spec.pods == pods
+
+
+@pytest.mark.parametrize(("text", "rtype"), [
+    ("Generate report for over usage of the flavor station. also include summary for best flavor and unpopular flavor",
+     ReportType.SCENTXP_SESSIONS),
+    ("flavour popularity report", ReportType.SCENTXP_SESSIONS),
+    ("incident report for the flavor station", ReportType.CUSTOM),  # operations wording wins: keep the model's type
+    ("monthly availability report", ReportType.CUSTOM),
+])
+def test_llm_report_type_is_reconciled(text: str, rtype: ReportType) -> None:
+    llm = ReportSpec(report_type=ReportType.CUSTOM, title="Flavor Station Usage Report", period_start=date(2026, 11, 1),
+                     period_end=date(2026, 11, 30), site_ids=["SITE-01"])
+    spec = reconcile_report_type(text, llm)
+    assert spec.report_type == rtype
+    if rtype == ReportType.SCENTXP_SESSIONS:
+        assert spec.site_ids == [] and spec.period_start == date(2026, 11, 1) and spec.title == llm.title
+
+
+def test_least_released_flavours() -> None:
+    rows = [_session(i, "1A", f"2026-12-01T1{i}:00:00+08:00", FULL[:5], flavor=f)
+            for i, f in enumerate(["A", "A", "A", "B", "B", "C", "D"])]
+    a = analyze_sessions(_data(current=rows), _spec())
+    assert [f["flavor"] for f in a["least_flavors"]] == ["C", "D", "B", "A"]
+    assert any(f.startswith("Least released flavours: C (1), D (1), B (2)") for f in session_findings(a))
+    assert analyze_sessions(_data(), _spec())["least_flavors"] == []  # too few flavours to rank
 
 
 def test_spec_rejects_unknown_pods() -> None:

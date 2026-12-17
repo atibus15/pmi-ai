@@ -37,6 +37,9 @@ class P:
     ADMIN_USAGE = "admin:usage"
     MCP_TEST = "mcp:test"
     POD_CONTROL = "pod:control"
+    TMSUPPORT_VIEW = "tmsupport:view"
+    TMSUPPORT_REPLY = "tmsupport:reply"
+    TMSUPPORT_MANAGE = "tmsupport:manage"
 
 
 PERMISSION_DESCRIPTIONS: dict[str, str] = {
@@ -56,6 +59,9 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     P.ADMIN_USAGE: "Read AI usage statistics",
     P.MCP_TEST: "Discover and test MCP tools",
     P.POD_CONTROL: "Trigger confirmed Pod actions (reload app, restart PC) through the KNX MCP service",
+    P.TMSUPPORT_VIEW: "Read LINE/Telegram support tickets (Support desk)",
+    P.TMSUPPORT_REPLY: "Reply to, close and reopen LINE/Telegram support tickets",
+    P.TMSUPPORT_MANAGE: "Assign support tickets and manage LINE/Telegram support accounts and access requests",
 }
 
 DEFAULT_ROLES: dict[str, tuple[str, list[str]]] = {
@@ -67,7 +73,7 @@ DEFAULT_ROLES: dict[str, tuple[str, list[str]]] = {
     "support": (
         "Support engineers: knowledge and diagnostics",
         [P.CHAT_USE, P.KNOWLEDGE_READ, P.KNOWLEDGE_MANAGE, P.CMS_READ, P.CMS_DIAGNOSE, P.REPORTS_CREATE,
-         P.POD_CONTROL],
+         P.POD_CONTROL, P.TMSUPPORT_VIEW, P.TMSUPPORT_REPLY],
     ),
     "viewer": ("Read-only assistant usage", [P.CHAT_USE, P.KNOWLEDGE_READ, P.CMS_READ]),
 }

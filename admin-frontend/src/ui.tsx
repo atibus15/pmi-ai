@@ -125,6 +125,9 @@ const BADGE: Record<string, string> = {
   error: "bg-red-100 text-red-800", failed: "bg-red-100 text-red-800", denied: "bg-red-100 text-red-800",
   timeout: "bg-red-100 text-red-800", invalid: "bg-red-100 text-red-800", flagged: "bg-red-100 text-red-800",
   failure: "bg-red-100 text-red-800", rejected: "bg-red-100 text-red-800",
+  open: "bg-sky-100 text-sky-800", linked: "bg-emerald-100 text-emerald-800", closed: "bg-emerald-100 text-emerald-800", off: "bg-slate-100 text-slate-500",
+  incident: "bg-red-100 text-red-800", likely_incident: "bg-amber-100 text-amber-800", P1: "bg-red-100 text-red-800",
+  P2: "bg-amber-100 text-amber-800",
 };
 
 export function Badge({ value }: { value?: string | null }) {

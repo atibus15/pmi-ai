@@ -303,7 +303,13 @@ class Orchestrator:
 
     async def report_workflow(self, state: AgentState) -> AgentState:
         from app.agents.tools import GenerateReportArgs
-        from app.reporting.spec import REPORT_TITLES, ReportSpec, ReportType, heuristic_report_spec
+        from app.reporting.spec import (
+            REPORT_TITLES,
+            ReportSpec,
+            ReportType,
+            heuristic_report_spec,
+            reconcile_report_type,
+        )
 
         await self._status("report_spec", "Preparing the report specification")
         if not self.ctx.principal.has("reports:create"):
@@ -319,6 +325,8 @@ class Orchestrator:
                                         ReportSpec, purpose="report_spec", hints=self._hints(state))
             except (UpstreamError, ValueError):
                 spec = None
+            if spec is not None:
+                spec = reconcile_report_type(state["text"], spec)
         if spec is None:
             try:
                 spec = heuristic_report_spec(state["text"], context_site=context.get("site_id"),

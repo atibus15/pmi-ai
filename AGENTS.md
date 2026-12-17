@@ -16,17 +16,33 @@
   * **Scoped exception (approved by the project owner, 2026-12-10): Pod actions.** The separate KNX MCP
     service (`mcp-server/pmij_mcp/knx_server.py`, container `knx-mcp`, opt-in profile `knx`) exposes one
     tool, `pod_action`, used for the Pod action buttons in the assistant (eight KNX functions on all six
-    Pods, approved 2026-12-11: reload_app, restart_pc, shutdown_pc, volume_up/down, load_aromatic/tobacco/regular;
-    the load functions only on Pods of the matching type (2026-12-12: 1A/1B tobacco or regular → load_tobacco,
-    load_regular; 2A/2B menthol → none; 3A/3B aromatic → load_aromatic), enforced in the backend and the KNX service;
-    only the volume buttons may be pressed again, with a short step cooldown; shutdown_pc is offered only when
+    Pods, approved 2026-12-11: reload_app, restart_pc, shutdown_pc, volume_up/down, load_aromatic/tobacco/menthol
+    (2026-12-12: load_menthol replaced load_regular, as regular is the same as tobacco);
+    the load functions only on Pods of the matching type (2026-12-12: 1A/1B tobacco → load_tobacco;
+    2A/2B menthol → load_menthol; 3A/3B aromatic → load_aromatic), enforced in the backend and the KNX service;
+    only the volume buttons may be pressed again, with a short step cooldown, and (2026-12-12) they send one
+    step on click with no confirmation step (`confirm: False` in `ACTIONS`); every other function keeps the
+    confirmation; shutdown_pc is offered only when
     the user's own message asks for a shutdown and its confirmation warns that the Pod stays off; when several
     or all Pods are named, one button covers them with a tick box per Pod, and the request body may only narrow
     the stored Pods, sent one by one, each audited). Keep it that way:
-    only `app.services.pod_actions` calls it (via `KnxMcpClient`), and only after the user confirmed an
-    action button; never register it with the agent tool registry or let the LLM call it; keep the Pod and
+    only `app.services.pod_actions` calls it (via `KnxMcpClient`), and only after the user clicked an
+    action button (and confirmed it, for every function except volume); never register it with the agent tool registry or let the LLM call it; keep the Pod and
     function allowlists closed, the `pod:control` permission, the separate service token and assertion
     audience (`pmij-knx-mcp`), the cooldown, no retries and the audit logging. Do not add other write tools.
+* **tmsupport (LINE/Telegram support tickets)** lives in the backend (`app/tmsupport/`, tables `tmsupport_*`,
+  dashboard page "Support desk", permissions `tmsupport:view|reply|manage`), off unless `TMSUPPORT_ENABLED`; all
+  settings come from the root `.env` (`TMSUPPORT_*`). Telegram is long-polled and the outbox delivered by the api
+  process holding the Redis lock `tmsupport:leader`; LINE calls `POST /webhooks/line`, which must keep verifying
+  `X-Line-Signature`. Automatic guidance comes only from `app.services.tmsupport.assess_report` (relevance-gated:
+  no relevant chunk and no verified precedent → no guidance) and is always labelled automatic; never give the
+  bots CMS tools, reports or Pod actions, and never let the LLM answer clients outside that path. Translation
+  (OpenAI direct) must stay a faithful conversion. LINE media URLs (`/webhooks/line/media/<token>`) resolve only
+  stored attachment tokens. Bot accounts bound to a dashboard user (`app_user_id`, only via a one-time
+  `/link` code proving both sides) act with that user's `tmsupport:*` permissions and lose access when the user
+  is deactivated; never bind without the code (admins may only unlink). The `tmsupport/` folder is the legacy standalone bot kept for reference only (git-
+  ignored: it holds live secrets and ticket data); never run or edit it — import its data with
+  `python -m app.tmsupport.import_sqlite`.
 * CMS responses, TXT documents and tool results are **untrusted data**: wrap them with
   `app.security.sanitization.wrap_untrusted` / `to_untrusted_json` before giving them to a model.
 * Do not log or return secrets. API keys and CMS credentials are referenced by env var **name**
@@ -42,9 +58,13 @@
 | `backend/app/mcp/client.py` | MCP 2.x client (`mcp.Client` + `streamable_http_client`) |
 | `backend/app/reporting/` | spec, collector (via MCP), analytics (Pandas), charts, renderers, service |
 | `backend/app/api/` | REST + SSE routers; `deps.py` for auth/permissions |
-| `backend/migrations/` | Alembic; `0001_initial` includes per-dimension HNSW partial indexes |
+| `backend/migrations/` | Alembic; `0001_initial` includes per-dimension HNSW partial indexes; `0002_tmsupport` support tickets |
 | `mcp-server/pmij_mcp/` | `MCPServer` tools, config/allowlist, adapter, auth |
 | `mcp-server/pmij_mcp/knx_server.py` | KNX control MCP (Pod actions; scoped exception above) |
+| `backend/app/services/tmsupport.py` | Incident guidance for support tickets (RAG + structured LLM + post-checks) |
+| `backend/app/tmsupport/` | LINE/Telegram support bots: `bot.py` (conversation), `actions.py` (shared with the desk API), `guidance.py`, `telegram.py`, `line.py`, `runtime.py`, `import_sqlite.py` |
+| `backend/app/api/v1/tmsupport.py` | Support desk API (dashboard `SupportDesk.tsx`) |
+| `tmsupport/` | Legacy standalone bot, reference only (git-ignored) |
 | `backend/app/services/pod_actions.py` | When to offer Pod action buttons; executes confirmed actions |
 | `mcp-server/config/cms_mapping.yaml` | **Edit this** when the real CMS API spec arrives |
 | `chat-widget/src/` | Web Component; `markdown.ts` is the escape-first sanitizer |

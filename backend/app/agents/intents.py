@@ -72,8 +72,8 @@ _SUPPORT = re.compile(
 _POD = (r"(?:(?<![A-Za-z0-9])(?:pod\s*)?[1-3][ab](?![A-Za-z0-9])"
         r"|\b(?:all|every|each)\s+(?:of\s+)?(?:the\s+)?(?:six\s+|6\s+)?pods?\b)")
 _POD_VERB = (r"\b(?:restart|reboot|reload|refresh|power[ -]?cycle|shut ?down|power (?:off|on)|turn (?:off|on)|"
-             r"volume|loud|quiet|mute|unmute|load(?:s|ed|ing)?\s+(?:the\s+)?(?:aromatic|tobacco|regular)|"
-             r"aromatic|tobacco)")
+             r"volume|loud|quiet|mute|unmute|load(?:s|ed|ing)?\s+(?:the\s+)?(?:aromatic|tobacco|regular|menthol)|"
+             r"aromatic|tobacco|menthol)")
 _POD_ACTION = re.compile(rf"{_POD_VERB}\w*\b.{{0,40}}{_POD}|{_POD}.{{0,40}}{_POD_VERB}", re.IGNORECASE)
 # A short reply to a Pod action question ("yes", "all of them", "1A and 2B", "go ahead").
 _POD_FOLLOWUP = re.compile(r"^\W*(?:yes|yep|yeah|ok(?:ay)?|sure|please|go ahead|do it|confirm(?:ed)?|all|both|"

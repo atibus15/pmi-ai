@@ -63,6 +63,39 @@ def create_access_token(user_id: uuid.UUID, *, ttl: int | None = None, extra: di
     return jwt.encode(payload, s.jwt_secret, algorithm=ALGORITHM)
 
 
+PREVIEW_AUDIENCE = "pmij-report-preview"
+PREVIEW_TTL_SECONDS = 120
+
+
+def create_preview_ticket(user_id: uuid.UUID, report_id: uuid.UUID, file_id: uuid.UUID,
+                          *, ttl: int = PREVIEW_TTL_SECONDS) -> str:
+    """Short-lived ticket for one report file, put in an iframe URL (iframes cannot send a bearer header).
+
+    It has its own audience and type, so it is never accepted as an access token, and it is bound to the
+    user, the report and the file.
+    """
+    s = get_settings()
+    now = int(time.time())
+    payload = {"iss": s.jwt_issuer, "aud": PREVIEW_AUDIENCE, "sub": str(user_id), "iat": now, "nbf": now,
+               "exp": now + ttl, "jti": uuid.uuid4().hex, "typ": "report_preview",
+               "rid": str(report_id), "fid": str(file_id)}
+    return jwt.encode(payload, s.jwt_secret, algorithm=ALGORITHM)
+
+
+def decode_preview_ticket(token: str, report_id: uuid.UUID, file_id: uuid.UUID) -> uuid.UUID:
+    """Returns the user id of a valid ticket for exactly this report file."""
+    s = get_settings()
+    try:
+        claims = jwt.decode(token, s.jwt_secret, algorithms=[ALGORITHM], audience=PREVIEW_AUDIENCE,
+                            issuer=s.jwt_issuer, options={"require": ["exp", "iat", "sub", "iss", "aud"]})
+        user_id = uuid.UUID(claims["sub"])
+    except (jwt.PyJWTError, ValueError) as exc:
+        raise AuthenticationError("Invalid or expired preview link") from exc
+    if claims.get("typ") != "report_preview" or claims.get("rid") != str(report_id) or claims.get("fid") != str(file_id):
+        raise AuthenticationError("Invalid preview link")
+    return user_id
+
+
 def decode_access_token(token: str) -> dict[str, Any]:
     s = get_settings()
     try:

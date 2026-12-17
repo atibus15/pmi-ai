@@ -54,3 +54,18 @@
 * Cross-provider LLM fallback disabled by default; use a local model (Ollama/vLLM) for confidential data.
 * Containers run as non-root with `no-new-privileges`, dropped capabilities and read-only root
   filesystems where possible; internal Docker networks for data and service traffic.
+
+## LINE/Telegram support tickets (tmsupport)
+
+* Off unless `TMSUPPORT_ENABLED`; all tokens come from `.env` and never appear in logs or error messages
+  (Telegram URLs contain the token, so HTTP errors are reduced to the API method name).
+* `POST /webhooks/line` rejects requests without a valid `X-Line-Signature` (HMAC-SHA256 with the channel
+  secret, constant-time compare), is rate limited, limited to 1 MB in NGINX and ignores group/room events.
+* LINE must fetch attachments over public HTTPS, so `/webhooks/line/media/<token>` serves only stored
+  attachment tokens (128-bit random) with `nosniff` and a sandboxing CSP; storage keys are never exposed.
+* Bot users act only through their role (configured admins, specialists, operators); the Support desk needs
+  `tmsupport:view`, `tmsupport:reply` or `tmsupport:manage`; every desk action is audited.
+* Automatic guidance uses only relevance-gated knowledge and verified precedents, wraps the client report as
+  untrusted data and is always labelled automatic; the bots have no CMS tools, reports or Pod actions.
+* Support conversations and attachments are personal data: they live in PostgreSQL and object storage under
+  the same backup and access rules as the rest of the platform.

@@ -23,13 +23,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api import health, internal
-from app.api.v1 import admin, assistant, auth, chat, conversations, knowledge, pod_actions, reports
+from app.api.v1 import admin, assistant, auth, chat, conversations, knowledge, pod_actions, reports, tmsupport
 from app.core.config import get_settings
 from app.core.db import dispose_engine
 from app.core.errors import AppError
 from app.core.logging import configure_logging, get_logger, request_id_var, user_id_var
 from app.core.metrics import HTTP_LATENCY, HTTP_REQUESTS
 from app.core.redis import close_redis
+from app.tmsupport.line import router as line_webhook
+from app.tmsupport.runtime import start_runtime, stop_runtime
 
 log = get_logger("app")
 
@@ -53,7 +55,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
                 log.warning("embedding_warmup_failed", error=str(exc)[:200])
 
         warmup = asyncio.create_task(_warm())
+    await start_runtime()  # LINE/Telegram support bots (only when TMSUPPORT_ENABLED)
     yield
+    await stop_runtime()
     if warmup is not None and not warmup.done():
         warmup.cancel()
     await dispose_engine()
@@ -121,10 +125,11 @@ def create_app() -> FastAPI:
                                        "request_id": request_id_var.get()}}, status_code=500)
 
     for r in (auth.router, chat.router, conversations.router, knowledge.router, reports.router, admin.router, assistant.router,
-              pod_actions.router):
+              pod_actions.router, tmsupport.router):
         app.include_router(r, prefix="/api/v1")
     app.include_router(health.router)
     app.include_router(internal.router)
+    app.include_router(line_webhook)  # POST /webhooks/line (404 unless LINE is configured)
     return app
 
 

@@ -307,6 +307,10 @@ def analyze_sessions(data: SessionData, spec: ReportSpec) -> dict[str, Any]:
     total_releases = sum(releases.values())
     flavors = [{"flavor": k, "scent_releases": int(v), "sessions": int(flavor_sessions[k]),
                 "share_pct": _pct(v, total_releases)} for k, v in releases.most_common(25)]
+    # Least released flavours (of those released at least once; never-released flavours are not in the data).
+    least_flavors = [{"flavor": k, "scent_releases": int(v), "sessions": int(flavor_sessions[k]),
+                      "share_pct": _pct(v, total_releases)}
+                     for k, v in sorted(releases.items(), key=lambda kv: (kv[1], kv[0]))[:5]] if len(releases) > 3 else []
     categories = _counter_table(Counter(c for cs in df["categories"] for c in cs) if n else Counter(), n,
                                 "category", "sessions")
     intensity = _counter_table(Counter(i for its in df["intensities"] for i in its) if n else Counter(),
@@ -335,7 +339,7 @@ def analyze_sessions(data: SessionData, spec: ReportSpec) -> dict[str, Any]:
         notes.append("No sessions were recorded in the period for the selected Pods.")
     return {
         "kpis": kpis, "previous": prev_kpis, "comparison": comparison, "funnel": funnel, "pods": pod_rows,
-        "daily": daily, "hourly": hourly, "flavors": flavors, "categories": categories, "intensity": intensity,
+        "daily": daily, "hourly": hourly, "flavors": flavors, "least_flavors": least_flavors, "categories": categories, "intensity": intensity,
         "pod_types": pod_types, "languages": languages, "products": products, "sessions": sessions_out,
         "formulas": FORMULAS, "timezone": data.timezone, "notes": notes,
     }
@@ -367,6 +371,9 @@ def session_findings(a: dict[str, Any]) -> list[str]:
     if a["flavors"]:
         top = a["flavors"][:3]
         out.append("Most released flavours: " + ", ".join(f"{f['flavor']} ({f['scent_releases']})" for f in top) + ".")
+    if a.get("least_flavors"):
+        low = a["least_flavors"][:3]
+        out.append("Least released flavours: " + ", ".join(f"{f['flavor']} ({f['scent_releases']})" for f in low) + ".")
     if k["peak_hour"]:
         out.append(f"The busiest hour was {k['peak_hour']} ({a['timezone']}).")
     if k["quick_exit_pct"] is not None and k["quick_exit_pct"] >= 10:
@@ -407,7 +414,8 @@ def session_hints(a: dict[str, Any], title: str, findings: list[str], notes: lis
                   location: str = "") -> dict[str, Any]:
     """Computed figures for the narrative (the LLM may only restate them)."""
     return {"kind": "scentxp_sessions", "title": title, "period": period, "location": location, "kpis": a["kpis"], "previous": a["previous"] or {},
-            "funnel": a["funnel"], "pods": a["pods"], "top_flavors": a["flavors"][:5], "findings": findings,
+            "funnel": a["funnel"], "pods": a["pods"], "top_flavors": a["flavors"][:5],
+            "least_flavors": a.get("least_flavors", [])[:5], "findings": findings,
             "data_quality": notes}
 
 

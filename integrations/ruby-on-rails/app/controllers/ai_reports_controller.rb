@@ -2,8 +2,8 @@
 
 # --------------------------------------------------------------------------------------------
 # FILE DEFINITION  (integrations/ruby-on-rails/app/controllers/ai_reports_controller.rb)
-#   Purpose   : Rails gateway for reports: list, create, status, cancel and authorized streamed
-#               downloads.
+#   Purpose   : Rails gateway for reports: list, create, status, cancel, authorized streamed
+#               downloads and inline previews (PDF/HTML).
 #   Data flow : DF-6 (gateway)
 #   Input     : browser requests /ai/reports*
 #   Output    : proxied JSON / files
@@ -66,6 +66,30 @@ class AiReportsController < ApplicationController
               filename: filename.gsub(/[^A-Za-z0-9._\-]/, "_"),
               type: Array(headers["content-type"]).first || "application/octet-stream",
               disposition: "attachment"
+  end
+
+  PREVIEW_TYPES = { "application/pdf" => "frame-ancestors 'self'",
+                    "text/html" => "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; " \
+                                   "style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'" }.freeze
+
+  # GET /ai/reports/:id/files/:file_id/preview  (PDF/HTML shown inline in the widget's preview pane;
+  # the session cookie authenticates the iframe, the AI backend re-checks report ownership)
+  def preview
+    status, headers, data = ai.download("/api/v1/reports/#{id_param(:id)}/files/#{id_param(:file_id)}/preview")
+    return head(:not_found) if status == 404
+    return head(:bad_request) if status == 400
+    return head(:bad_gateway) unless status == 200
+
+    type = Array(headers["content-type"]).first.to_s.split(";").first.to_s.strip
+    csp = PREVIEW_TYPES[type]
+    return head(:bad_gateway) unless csp
+
+    response.headers["Content-Security-Policy"] = csp
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "private, no-store"
+    send_data data, type: type, disposition: "inline"
   end
 
   private

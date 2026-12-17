@@ -113,26 +113,26 @@ LAST_UPDATED: 2026-09-17
 ---
 
 ISSUE_ID: TM-KNX-REMOTE-CONTROL
-TITLE: Remote Pod control - action buttons for every Pod (reload, restart, shut down, volume, load aromatic / tobacco / regular) (KNX)
+TITLE: Remote Pod control - action buttons for every Pod (reload, restart, shut down, volume, load aromatic / tobacco / menthol) (KNX)
 CATEGORY: general
 PRODUCT: TouchMedia station (Ginza)
 ERROR_CODE: N/A
 SYMPTOMS:
-- A procedure calls for a reload, a station restart or a volume change, or someone asks to reload, restart, change the volume of, or load aromatic, tobacco or regular on a Pod; support can trigger it remotely with an action button.
+- A procedure calls for a reload, a station restart or a volume change, or someone asks to reload, restart, change the volume of, or load aromatic, tobacco (regular) or menthol on a Pod; support can trigger it remotely with an action button.
 - Someone asks to shut down or power off a Pod remotely (shut down PC).
 POSSIBLE_CAUSES:
 - Not applicable; this describes the remote control actions.
 RESOLUTION:
-How it works: when an answer's next step is one of the functions below for the named Pod(s), the application automatically adds the matching button under the answer (only for users with Pod control permission). The user clicks it and confirms in the button itself; then the KNX MCP service sends the function to the KNX API. The assistant does not provide, show or run buttons and never asks for a confirmation in chat; it only tells the user to use the button.
+How it works: when an answer's next step is one of the functions below for the named Pod(s), the application automatically adds the matching button under the answer (only for users with Pod control permission). The user clicks it and confirms in the button itself (the volume buttons need no confirmation); then the KNX MCP service sends the function to the KNX API. The assistant does not provide, show or run buttons and never asks for a confirmation in chat; it only tells the user to use the button.
 Several Pods: when the reporter names several Pods (for example "1A and 2B") or all Pods ("restart all pods", "all of them"), one button covers those Pods. The user ticks the Pods to include (all are ticked) and confirms once; the function is sent to each ticked Pod in turn and the button shows the result per Pod. Do not ask the user to use a separate button or to confirm each Pod in chat.
 If no Pod has been named, no button is shown: ask which Pod or Pods are affected.
 Pods: 1A, 1B (table 1), 2A, 2B (table 2), 3A, 3B (table 3). Use only these values.
-Pod types: 1A and 1B are tobacco or regular Pods; 2A and 2B are menthol Pods; 3A and 3B are aromatic Pods. The load functions exist only on Pods of the matching type: load_tobacco and load_regular on 1A and 1B, load_aromatic on 3A and 3B; the menthol Pods (2A, 2B) have no load function. Every other function is available on every Pod.
+Pod types: 1A and 1B are tobacco Pods (regular is the same as tobacco); 2A and 2B are menthol Pods; 3A and 3B are aromatic Pods. The load functions exist only on Pods of the matching type: load_tobacco on 1A and 1B, load_menthol on 2A and 2B, load_aromatic on 3A and 3B. Every other function is available on every Pod.
 Functions and buttons:
 - reload_app ("Reload app"): reload the application on the Pod. Allow approximately one minute.
 - restart_pc ("Restart PC"): restart the Pod's station PC. Allow approximately five minutes. Use it when a procedure requires a restart.
-- volume_up ("Volume up") / volume_down ("Volume down"): raise or lower the Pod's volume by one step per press. The button can be pressed again for further steps.
-- load_aromatic ("Load aromatic"), load_tobacco ("Load tobacco"), load_regular ("Load regular"): load the aromatic, tobacco or regular setting on the Pod (only on Pods of that type, see Pod types above; if asked for another Pod type, say it is not available there). Use when the reporter or support asks for that setting on the Pod. No time to apply is documented: do not state a duration; ask the reporter to check the Pod after using the button.
+- volume_up ("Volume up") / volume_down ("Volume down"): raise or lower the Pod's volume by one step per press. These buttons send the step as soon as they are clicked, without a confirmation. The button can be pressed again for further steps.
+- load_aromatic ("Load aromatic"), load_tobacco ("Load tobacco"), load_menthol ("Load menthol"): load the aromatic, tobacco or menthol setting on the Pod (only on Pods of that type, see Pod types above; if asked for another Pod type, say it is not available there). A request for "regular" means tobacco: use "Load tobacco". Use when the reporter or support asks for that setting on the Pod. No time to apply is documented: do not state a duration; ask the reporter to check the Pod after using the button.
 - shutdown_pc ("Shut down PC"): shut down the Pod's station PC. The Pod stays off until it is powered on manually at the store; it cannot be switched on remotely. Offered only when someone explicitly asks to shut down or power off a Pod; never suggest it as a troubleshooting step. When a restart is what is needed, use "Restart PC" instead.
 Rules:
 1. Know which Pods are affected before using a button: if the reporter has not named the Pod(s) or all Pods, ask which; never guess. If the reporter already named them, do not ask them to confirm again.

@@ -17,11 +17,12 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 # ---------------------------------------------------------------- runtime
 FROM ${PYTHON_IMAGE} AS runtime
-# WeasyPrint (Pango/HarfBuzz) + fonts for PDF rendering; tini for signal handling.
+# WeasyPrint (Pango/HarfBuzz) + fonts for PDF rendering; tini for signal handling; ffmpeg for
+# LINE/Telegram support attachments (video audio extraction, thumbnails, durations).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libharfbuzz-subset0 libfontconfig1 \
-      fonts-dejavu-core fonts-liberation tini curl \
+      fonts-dejavu-core fonts-liberation tini curl ffmpeg \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --home-dir /app --shell /usr/sbin/nologin app \

@@ -45,9 +45,10 @@ def test_action_url_rejects_values_off_the_allowlist(pod: str, function: str) ->
 
 
 @pytest.mark.parametrize(("pod", "function", "allowed"), [
-    ("1A", "load_tobacco", True), ("1B", "load_regular", True), ("3B", "load_aromatic", True),
-    ("2A", "load_tobacco", False), ("2B", "load_regular", False), ("2A", "load_aromatic", False),  # menthol Pods
-    ("1A", "load_aromatic", False), ("3A", "load_tobacco", False), ("3B", "load_regular", False),
+    ("1A", "load_tobacco", True), ("2B", "load_menthol", True), ("3B", "load_aromatic", True),
+    ("2A", "load_tobacco", False), ("2A", "load_aromatic", False),  # menthol Pods
+    ("1A", "load_aromatic", False), ("1B", "load_menthol", False), ("3A", "load_tobacco", False),
+    ("3B", "load_menthol", False), ("1A", "load_regular", False),  # load_regular no longer exists
     ("2B", "reload_app", True), ("2A", "volume_up", True),  # other functions exist on every Pod
 ])
 async def test_load_functions_only_on_the_matching_pod_type(monkeypatch: pytest.MonkeyPatch, pod: str, function: str,

@@ -237,6 +237,11 @@ class MockLLM:
                 content = session_narrative_template(hints)
             else:
                 content = mock_narrative(hints)
+        elif purpose == "tmsupport_assess":
+            from app.services.tmsupport import mock_assessment
+
+            parsed = mock_assessment(hints)
+            content = parsed.model_dump_json()
         elif purpose == "title":
             content = re.sub(r"\s+", " ", text).strip()[:60] or "New conversation"
         else:

@@ -33,5 +33,7 @@ Rails.application.routes.draw do
     post   "reports/:id/cancel",          to: "ai_reports#cancel",            as: :ai_report_cancel
     get    "reports/:id/files/:file_id/download", to: "ai_reports#download",  as: :ai_report_download,
                                           defaults: { format: nil }
+    get    "reports/:id/files/:file_id/preview",  to: "ai_reports#preview",   as: :ai_report_preview,
+                                          defaults: { format: nil }
   end
 end

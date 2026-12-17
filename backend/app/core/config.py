@@ -122,6 +122,30 @@ class Settings(BaseSettings):
     knx_mcp_service_token: str = "dev-change-me-knx-mcp-service-token-00000000"
     pod_action_rate_limit_per_minute: int = 20  # per user; volume buttons are pressed once per step
 
+    # --- tmsupport (LINE/Telegram support tickets, app/tmsupport) ----------------------------
+    # Clients open translated (JA<->EN) tickets over Telegram/LINE; staff answer in the bots or in the
+    # dashboard's Support desk. Telegram is long-polled and the outbox delivered by the api process;
+    # LINE calls POST /webhooks/line. Disabled by default.
+    tmsupport_enabled: bool = False
+    tmsupport_telegram_bot_token: str | None = None
+    # Bot-side admins (comma separated): Telegram numeric ids / LINE U... ids. Always admins, never removable.
+    tmsupport_telegram_admin_ids: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    tmsupport_line_channel_access_token: str | None = None
+    tmsupport_line_channel_secret: str | None = None
+    tmsupport_line_admin_ids: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    # Public HTTPS base URL LINE fetches attachments from (/webhooks/line/media/...); default PUBLIC_BASE_URL.
+    tmsupport_public_base_url: str | None = None
+    # Translation and transcription call OpenAI directly with OPENAI_API_KEY (see tmsupport_openai_key).
+    openai_api_key: str | None = None
+    tmsupport_openai_base_url: str = "https://api.openai.com/v1"
+    tmsupport_translation_model: str = "gpt-4o-mini"
+    tmsupport_transcription_model: str = "gpt-4o-mini-transcribe"
+    tmsupport_transcription_fallback_model: str = "gpt-4o-transcribe"
+    # Automatic incident guidance is sent only at or above this confidence.
+    tmsupport_min_confidence: float = 0.55
+    tmsupport_max_media_bytes: int = 20 * 1024 * 1024
+    tmsupport_webhook_rate_limit_per_minute: int = 600
+
     # --- reports -------------------------------------------------------------------------
     report_retention_days: int = 90
     conversation_retention_days: int = 365
@@ -133,6 +157,21 @@ class Settings(BaseSettings):
     scentxp_timezone: str = "Asia/Tokyo"
     # The CMS does not send a location per session yet; all sessions belong to this location (site).
     scentxp_location: str = "PMI-GINZA"
+
+    @field_validator("tmsupport_telegram_admin_ids", "tmsupport_line_admin_ids", mode="before")
+    @classmethod
+    def _split_ids(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [v.strip() for v in value.split(",") if v.strip()]
+        return value
+
+    @property
+    def tmsupport_openai_key(self) -> str | None:
+        return self.openai_api_key or None
+
+    @property
+    def tmsupport_media_base_url(self) -> str:
+        return (self.tmsupport_public_base_url or self.public_base_url).rstrip("/")
 
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
@@ -192,6 +231,16 @@ class Settings(BaseSettings):
                 problems.append("KNX_MCP_SERVICE_TOKEN must be at least 32 characters")
             if any(marker in token.lower() for marker in INSECURE_SECRET_MARKERS):
                 problems.append("KNX_MCP_SERVICE_TOKEN contains an insecure default marker")
+        if self.tmsupport_enabled:
+            if not self.tmsupport_telegram_bot_token and not self.tmsupport_line_channel_access_token:
+                problems.append("TMSUPPORT_ENABLED needs TMSUPPORT_TELEGRAM_BOT_TOKEN and/or TMSUPPORT_LINE_CHANNEL_ACCESS_TOKEN")
+            if not self.tmsupport_openai_key:
+                problems.append("TMSUPPORT_ENABLED needs OPENAI_API_KEY for translation")
+            if self.tmsupport_line_channel_access_token:
+                if not self.tmsupport_line_channel_secret:
+                    problems.append("TMSUPPORT_LINE_CHANNEL_SECRET is required to verify LINE webhooks")
+                if not self.tmsupport_media_base_url.startswith("https://"):
+                    problems.append("TMSUPPORT_PUBLIC_BASE_URL (or PUBLIC_BASE_URL) must be https:// for LINE media")
         if problems:
             raise ValueError("Insecure production configuration: " + "; ".join(problems))
         return self

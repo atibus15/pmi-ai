@@ -70,6 +70,24 @@ Upload results per file: `created`, `new_version`, `duplicate` (identical conten
 | GET | `/reports/{id}/files/{file_id}/download` | attachment download; HTML served with a sandbox CSP |
 | GET/POST | `/report-schedules` · PUT/DELETE `/report-schedules/{id}` · POST `/report-schedules/{id}/run` | `reports:schedule`; 5-field cron in UTC |
 
+## Support desk (`/tmsupport`, LINE/Telegram tickets)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/tmsupport/status` | bots enabled/configured, LINE webhook URL (`tmsupport:view`) |
+| GET | `/tmsupport/tickets?status&platform&assigned&q` · `/tmsupport/tickets/{id}` | queue; conversation, attachments, guidance, resolution (`tmsupport:view`) |
+| POST | `/tmsupport/tickets/{id}/reply` · `/close` (`resolution`) · `/reopen` | sent to the client through the bot, translated (`tmsupport:reply`) |
+| POST | `/tmsupport/tickets/{id}/assign` | `assignee_id` = a specialist/admin bot user (`tmsupport:manage`) |
+| GET | `/tmsupport/attachments/{id}/content` | download (`tmsupport:view`, audited) |
+| GET/POST | `/tmsupport/accounts` · PATCH/DELETE `/tmsupport/accounts/{platform}/{user_id}` | bot accounts; `.env` admins are read-only (`tmsupport:manage`) |
+| POST | `/tmsupport/registrations/{id}/approve` (`role`) · `/reject` | access requests (`tmsupport:manage`) |
+| GET | `/tmsupport/me` | my bound Telegram/LINE accounts (`tmsupport:view`) |
+| POST | `/tmsupport/me/link-code` (`platform`) | one-time code for `/link CODE` in the bot (10 min, single use) |
+| DELETE | `/tmsupport/me/links/{platform}` · `/tmsupport/accounts/{platform}/{user_id}/link` | unlink (own / `tmsupport:manage`) |
+
+Outside `/api/v1`: `POST /webhooks/line` (LINE signature required) and `GET /webhooks/line/media/{token}`
+(stored attachment tokens only); both return 404 unless tmsupport is enabled.
+
 ## Administration (`/admin`)
 
 `overview`, `cms/connections` (GET, PUT `/{name}`, DELETE), `cms/test`, `mcp/tools`,

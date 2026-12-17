@@ -19,6 +19,7 @@ import Login from "./pages/Login";
 import Overview from "./pages/Overview";
 import { ProvidersPage, UsagePage } from "./pages/Providers";
 import { ReportsPage, SchedulesPage } from "./pages/Reports";
+import SupportDesk from "./pages/SupportDesk";
 import { UsersPage } from "./pages/Users";
 import { PageErrorBoundary } from "./ui";
 
@@ -41,6 +42,7 @@ const NAV: { to: string; label: string; perm?: string; section: string }[] = [
   { to: "/conversations", label: "Conversations", perm: "chat:use", section: "Operations" },
   { to: "/reports", label: "Reports", perm: "reports:create", section: "Operations" },
   { to: "/schedules", label: "Report schedules", perm: "reports:schedule", section: "Operations" },
+  { to: "/support-desk", label: "Support desk", perm: "tmsupport:view", section: "Operations" },
   { to: "/knowledge", label: "Knowledge base", perm: "knowledge:read", section: "Knowledge" },
   { to: "/cms", label: "CMS connection", perm: "admin:config", section: "Integrations" },
   { to: "/mcp", label: "MCP tools", perm: "mcp:test", section: "Integrations" },
@@ -149,6 +151,7 @@ export default function App() {
               <Route path="/conversations" element={<Conversations />} />
               <Route path="/reports" element={<ReportsPage />} />
               <Route path="/schedules" element={<SchedulesPage />} />
+              <Route path="/support-desk" element={<SupportDesk />} />
               <Route path="/knowledge" element={<Knowledge />} />
               <Route path="/cms" element={<CmsPage />} />
               <Route path="/mcp" element={<McpPage />} />

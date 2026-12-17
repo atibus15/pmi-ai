@@ -16,3 +16,5 @@ test-results/
 infrastructure/nginx/certs/
 infrastructure/nginx/prod.d/*.conf
 backups/
+# Legacy standalone tmsupport bot (reference only; holds live secrets, tickets.db, logs and media).
+/tmsupport/

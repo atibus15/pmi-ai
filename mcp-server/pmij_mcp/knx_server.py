@@ -52,17 +52,17 @@ log = logging.getLogger("pmij_knx_mcp")
 AUDIENCE = "pmij-knx-mcp"
 P_POD_CONTROL = "pod:control"
 PODS = ("1A", "1B", "2A", "2B", "3A", "3B")
-FUNCTIONS = ("reload_app", "restart_pc", "shutdown_pc", "load_aromatic", "load_tobacco", "load_regular", "volume_up",
+FUNCTIONS = ("reload_app", "restart_pc", "shutdown_pc", "load_aromatic", "load_tobacco", "load_menthol", "volume_up",
              "volume_down")
 Pod = Literal["1A", "1B", "2A", "2B", "3A", "3B"]
-Function = Literal["reload_app", "restart_pc", "shutdown_pc", "load_aromatic", "load_tobacco", "load_regular", "volume_up",
+Function = Literal["reload_app", "restart_pc", "shutdown_pc", "load_aromatic", "load_tobacco", "load_menthol", "volume_up",
                    "volume_down"]
-# Pod types (project owner, 2026-12-12): 1A/1B tobacco or regular, 2A/2B menthol, 3A/3B aromatic. The load
-# functions exist only on Pods of the matching type; every other function exists on every Pod.
+# Pod types (project owner, 2026-12-12): 1A/1B tobacco (regular is the same), 2A/2B menthol, 3A/3B aromatic.
+# The load functions exist only on Pods of the matching type; every other function exists on every Pod.
 FUNCTION_PODS: dict[str, tuple[str, ...]] = {
-    "load_aromatic": ("3A", "3B"),
     "load_tobacco": ("1A", "1B"),
-    "load_regular": ("1A", "1B"),
+    "load_menthol": ("2A", "2B"),
+    "load_aromatic": ("3A", "3B"),
 }
 
 

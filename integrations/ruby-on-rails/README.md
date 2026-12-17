@@ -13,7 +13,7 @@ Browser ──(session cookie + CSRF)──> Rails /ai/* ──(signed 60 s JWT 
 | `app/services/pmij_ai_token_service.rb` | Issues short-lived HS256 user assertions (user, roles, permitted sites) |
 | `app/services/pmij_ai_service.rb` | Server-side HTTP client with an allowlist of proxied paths; JSON + SSE streaming + downloads |
 | `app/controllers/ai_chat_controller.rb` | Chat, SSE stream, cancel, conversations, feedback, widget config |
-| `app/controllers/ai_reports_controller.rb` | Report list/create/status/cancel and authorized downloads (streamed through Rails) |
+| `app/controllers/ai_reports_controller.rb` | Report list/create/status/cancel, authorized downloads (streamed through Rails) and inline PDF/HTML previews for the widget's preview pane (`/ai/reports/:id/files/:file_id/preview`; if the host app sets a CSP, its `frame-src` must allow `'self'`) |
 | `app/views/shared/_pmij_chat.html.erb` | Widget embed with page context and Turbo support |
 | `config/routes.rb` | `/ai/...` routes |
 

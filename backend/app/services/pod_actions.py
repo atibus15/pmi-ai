@@ -17,7 +17,8 @@ Safety model:
   mentions the step, and a cited knowledge source documents the matching KNX function. Several Pods
   share one button (one attachment) with a tick box per Pod.
 * Execution happens only through ``POST /pod-actions/{id}/execute`` with ``confirm: true`` after the
-  user clicked and confirmed the button. The function and the Pods come from the stored attachment;
+  user clicked and confirmed the button (volume buttons, ``meta.confirm`` false: the click itself confirms
+  one step, with no confirmation step). The function and the Pods come from the stored attachment;
   the request body may only narrow the stored Pods to the ticked subset.
 * The KNX MCP service re-checks the permission, allowlists and a per-Pod cooldown; every execution is
   audit logged.
@@ -47,9 +48,11 @@ log = get_logger(__name__)
 KIND = "pod_action"
 PODS = ("1A", "1B", "2A", "2B", "3A", "3B")
 # Pod types (project owner, 2026-12-12). The load_* functions exist only on Pods of the matching type.
-POD_TYPES = {"1A": "tobacco or regular", "1B": "tobacco or regular", "2A": "menthol", "2B": "menthol",
+# Regular is the same as tobacco, so there is no separate regular function.
+POD_TYPES = {"1A": "tobacco (regular)", "1B": "tobacco (regular)", "2A": "menthol", "2B": "menthol",
              "3A": "aromatic", "3B": "aromatic"}
-TOBACCO_REGULAR_PODS = ("1A", "1B")
+TOBACCO_PODS = ("1A", "1B")
+MENTHOL_PODS = ("2A", "2B")
 AROMATIC_PODS = ("3A", "3B")
 # ``pods``: the Pods a function exists on (default: every Pod). ``answer_re``: the answer must recommend
 # the step; ``say``: how the model should name it; ``repeatable``: the same button may be pressed again
@@ -65,14 +68,18 @@ ACTIONS: dict[str, dict[str, Any]] = {
                     "request_re": r"\bshut(?:ting)?[ -]?down\b|\bpower(?:ed)?[ -]?off\b|\b(?:turn|switch)(?:ed)? (?:it |the \w+ |pod \w+ )?off\b",
                     "say": "shut down PC", "wait": "",
                     "warning": "The Pod stays off until it is powered on manually at the store."},
-    "volume_up": {"label": "Volume up", "answer_re": r"\bvolume\b", "say": "volume", "wait": "", "repeatable": True},
-    "volume_down": {"label": "Volume down", "answer_re": r"\bvolume\b", "say": "volume", "wait": "", "repeatable": True},
+    # ``confirm: False`` (project owner, 2026-12-12): one volume step is sent on click, with no confirmation step.
+    "volume_up": {"label": "Volume up", "answer_re": r"\bvolume\b", "say": "volume", "wait": "", "repeatable": True,
+                  "confirm": False},
+    "volume_down": {"label": "Volume down", "answer_re": r"\bvolume\b", "say": "volume", "wait": "", "repeatable": True,
+                    "confirm": False},
     "load_aromatic": {"label": "Load aromatic", "answer_re": rf"{_LOAD}aromatic\b|\bload_aromatic\b",
                       "say": "load aromatic", "wait": "", "pods": AROMATIC_PODS},
-    "load_tobacco": {"label": "Load tobacco", "answer_re": rf"{_LOAD}tobacco\b|\bload_tobacco\b",
-                     "say": "load tobacco", "wait": "", "pods": TOBACCO_REGULAR_PODS},
-    "load_regular": {"label": "Load regular", "answer_re": rf"{_LOAD}regular\b|\bload_regular\b",
-                     "say": "load regular", "wait": "", "pods": TOBACCO_REGULAR_PODS},
+    # Regular and tobacco are the same setting: "load regular" also means Load tobacco.
+    "load_tobacco": {"label": "Load tobacco", "answer_re": rf"{_LOAD}(?:tobacco|regular)\b|\bload_tobacco\b",
+                     "say": "load tobacco", "wait": "", "pods": TOBACCO_PODS},
+    "load_menthol": {"label": "Load menthol", "answer_re": rf"{_LOAD}menthol\b|\bload_menthol\b",
+                     "say": "load menthol", "wait": "", "pods": MENTHOL_PODS},
 }
 
 
@@ -88,9 +95,9 @@ def _pod_types_line() -> str:
         by_type.setdefault(kind, []).append(pod)
     types = "; ".join(f"{', '.join(ps)}: {kind} Pods" for kind, ps in by_type.items())
     loads = "; ".join(f"{spec['label']} only on {', '.join(spec['pods'])}" for spec in ACTIONS.values() if "pods" in spec)
-    return (f"- Pod types: {types}. Load buttons exist only on Pods of the matching type ({loads}); the menthol "
-            "Pods have no load button. Never offer or promise a load function for a Pod of another type; if the "
-            "user asks for one, say it is not available on that Pod.")
+    return (f"- Pod types: {types}. Load buttons exist only on Pods of the matching type ({loads}). Regular is "
+            "the same as tobacco: for a regular request use Load tobacco. Never offer or promise a load function "
+            "for a Pod of another type; if the user asks for one, say it is not available on that Pod.")
 _POD_RE = re.compile(r"(?<![A-Za-z0-9])(?:pod\s*)?([1-3][ab])(?![A-Za-z0-9])", re.IGNORECASE)
 # "all pods", "every pod", "all 6 pods", "all of the pods", "pods 1A-3B"
 _ALL_PODS_RE = re.compile(r"\b(?:all|every|each)\s+(?:of\s+)?(?:the\s+)?(?:six\s+|6\s+)?pods?\b|\ball\s+(?:six|6)\b"
@@ -183,6 +190,7 @@ def suggest_actions(*, answer: str, sources: list[dict[str, Any]], pods: list[st
         if re.search(spec["answer_re"], answer or "", re.IGNORECASE):
             meta = {"pod": fpods[0] if len(fpods) == 1 else None, "function": function, "label": spec["label"],
                     "wait": spec["wait"], "repeatable": bool(spec.get("repeatable")),
+                    "confirm": spec.get("confirm", True),
                     "warning": spec.get("warning", ""), "status": "available"}
             if len(fpods) > 1:
                 meta.update(pods=fpods, results={})
@@ -232,7 +240,8 @@ def action_note(*, sources: list[dict[str, Any]], pods: list[str] | str | None, 
     all_labels = ", ".join(spec["label"] for spec in ACTIONS.values())
     lines = ["Action buttons (application note, trusted): buttons are added by the application under your "
              "answer; you cannot create, show or run them. Each button asks the user to confirm before "
-             "anything is sent, so never ask the user to confirm an action in chat and never say an action "
+             "anything is sent, except Volume up / Volume down, which send one step per click without a "
+             "confirmation. Never ask the user to confirm an action in chat and never say an action "
              f"was sent. The only remote Pod functions are: {all_labels}. Shut down PC leaves the Pod off until "
              "it is powered on manually at the store: say so whenever you point to that button. It is offered "
              "only when the user asks for a shutdown; never suggest a shutdown yourself (use Restart PC when a "
@@ -258,7 +267,7 @@ def action_note(*, sources: list[dict[str, Any]], pods: list[str] | str | None, 
                      "again). If the user directly asks for one of these actions, that request takes precedence over step-by-step "
                      "troubleshooting: point them to that button now, with any documented wait time; you may also "
                      "ask what prompted it, for the record, but do not make the button conditional on that. Volume "
-                     "buttons change one step per press and can be pressed again."
+                     "buttons change one step per click, without a confirmation, and can be pressed again."
                      + (f" One button covers {covers}: the user ticks the Pods to include (all are ticked) and "
                         "confirms once; the function goes to every ticked Pod together, so a wait time applies once "
                         "(do not say it is per Pod). Do not tell the user to use a button per Pod or to confirm "

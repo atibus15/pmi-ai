@@ -121,9 +121,13 @@ class ReportSpec(BaseModel):
 
 
 # ----------------------------------------------------------------------------------- NL heuristics
+_SESSION_SIGNALS = (r"scent ?xp|\bsessions?\b|flavou?rs?|fire rate|\bfired\b|scent release|customer journey|\bfunnel\b"
+                    r"|flavou?r station")
+# Words that ask for a CMS operations report (devices, incidents, availability) rather than ScentXP sessions.
+_OPERATIONS_SIGNALS = (r"incident|\bsla\b|service level|availability|uptime|downtime|outage|offline|fault|"
+                       r"error code|\bmttr\b|\bmtbf\b|root[- ]cause|\brca\b|recurring|device health|health report")
 _TYPE_RULES: list[tuple[str, ReportType]] = [
-    (r"scent ?xp|\bsessions?\b|flavou?rs?|fire rate|\bfired\b|scent release|customer journey|\bfunnel\b",
-     ReportType.SCENTXP_SESSIONS),
+    (_SESSION_SIGNALS, ReportType.SCENTXP_SESSIONS),
     (r"\bsla\b|service level", ReportType.SLA_COMPLIANCE),
     (r"root[- ]cause|\brca\b", ReportType.ROOT_CAUSE),
     (r"recurring|repeat(ed|ing)? (issue|incident|fault)", ReportType.RECURRING_ISSUES),
@@ -173,6 +177,27 @@ def _period_from_text(text: str, today: date, report_type: ReportType) -> tuple[
     }
     n = defaults.get(report_type, 7)
     return today - timedelta(days=n), today - timedelta(days=1)
+
+
+def reconcile_report_type(text: str, spec: ReportSpec) -> ReportSpec:
+    """Correct an LLM-extracted report type that contradicts the request.
+
+    A request about flavours / sessions / the flavour station with no operations wording (incidents, SLA,
+    availability ...) is a ScentXP session report, whatever type the model chose; otherwise it would run the
+    incident pipeline over CMS devices and produce an empty operations report.
+    """
+    if spec.report_type == ReportType.SCENTXP_SESSIONS:
+        return spec
+    t = text.lower()
+    if not re.search(_SESSION_SIGNALS, t) or re.search(_OPERATIONS_SIGNALS, t):
+        return spec
+    pods: list[str] = []
+    if not re.search(r"\b(all|every|each)\s+(?:of\s+)?(?:the\s+)?pods?\b", t):
+        found = {m.upper() for m in re.findall(r"(?<![A-Za-z0-9])(?:pod\s*)?([1-3][ab])(?![A-Za-z0-9])", text, re.IGNORECASE)}
+        pods = [p for p in PODS if p in found]
+    # Session reports are not scoped by CMS site or device.
+    return spec.model_copy(update={"report_type": ReportType.SCENTXP_SESSIONS, "site_ids": [], "device_ids": [],
+                                   "pods": spec.pods or pods})
 
 
 def heuristic_report_spec(text: str, *, context_site: str | None = None, context_device: str | None = None) -> ReportSpec:

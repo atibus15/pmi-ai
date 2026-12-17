@@ -26,8 +26,11 @@ import { styles } from "./styles";
 type Json = Record<string, any>;
 interface PageContext { page?: string; device_id?: string; site_id?: string; incident_id?: string }
 interface Source { ref: number; issue_key?: string; issue_title?: string; document_title?: string; filename?: string; version?: number; section?: string; excerpt?: string }
-interface Attachment { kind: string; id?: string; report_id?: string; title?: string; status?: string; progress?: number; progress_message?: string; files?: { format: string; filename: string; download_url: string }[];
-  /* pod_action */ pod?: string | null; pods?: string[]; results?: Record<string, { status: string; error?: string | null }>; function?: string; label?: string; wait?: string; repeatable?: boolean; warning?: string; error?: string | null; message?: string | null; executed_at?: string }
+interface Attachment { kind: string; id?: string; report_id?: string; title?: string; status?: string; progress?: number; progress_message?: string; files?: ReportFileRef[];
+  /* pod_action */ pod?: string | null; pods?: string[]; results?: Record<string, { status: string; error?: string | null }>; function?: string; label?: string; wait?: string; repeatable?: boolean; confirm?: boolean; warning?: string; error?: string | null; message?: string | null; executed_at?: string }
+interface ReportFileRef { file_id?: string; format: string; filename: string; download_url: string }
+/** Formats shown in the preview pane (XLSX is download only); the first one present opens by default. */
+const PREVIEW_FORMATS = ["pdf", "html"];
 const ALL_PODS = ["1A", "1B", "2A", "2B", "3A", "3B"];
 /** "Pod 1A", "Pods 1A, 2B" or "all 6 Pods" (same wording as the backend). */
 function podsLabel(pods: string[]): string {
@@ -62,8 +65,11 @@ export class PmijChatElement extends HTMLElement {
   private runningActions = new Set<string>();
   /** Pods ticked on a several-Pod action (attachment id -> Pods); default: every Pod not done yet. */
   private podChoice = new Map<string, Set<string>>();
+  /** Increments on every preview open/close so a slow preview-link answer cannot replace a newer one. */
+  private previewSeq = 0;
   private els!: { panel: HTMLElement; body: HTMLElement; input: HTMLTextAreaElement; form: HTMLFormElement; status: HTMLElement;
-    launcher: HTMLButtonElement; ctx: HTMLElement; history: HTMLElement; live: HTMLElement };
+    launcher: HTMLButtonElement; ctx: HTMLElement; history: HTMLElement; live: HTMLElement; preview: HTMLElement;
+    previewFrame: HTMLIFrameElement; previewMsg: HTMLElement; previewTitle: HTMLElement; previewFormats: HTMLElement };
 
   constructor() {
     super();
@@ -151,7 +157,10 @@ export class PmijChatElement extends HTMLElement {
   private onKeydown = (e: KeyboardEvent): void => {
     if (e.key === "Escape" && this.els.panel.classList.contains("open")) {
       const path = e.composedPath();
-      if (path.includes(this)) { this.close(); this.els.launcher.focus(); }
+      if (!path.includes(this)) return;
+      // Escape closes the report preview first, then the assistant.
+      if (this.els.preview.classList.contains("open")) { this.closePreview(); return; }
+      this.close(); this.els.launcher.focus();
     }
   };
 
@@ -196,6 +205,7 @@ export class PmijChatElement extends HTMLElement {
   }
 
   close(): void {
+    this.closePreview(false);
     this.els.panel.classList.remove("open");
     this.els.launcher.setAttribute("aria-expanded", "false");
     this.saveState();
@@ -483,10 +493,22 @@ export class PmijChatElement extends HTMLElement {
         </form>
         <div class="footer-note">AI answers may be incomplete. Documented procedures are cited; verify before acting.</div>
         <div class="sr-only" aria-live="assertive"></div>
+      </section>
+      <section class="preview" role="dialog" aria-modal="false" aria-label="Report preview">
+        <header>
+          <div class="title pv-title"></div>
+          <span class="pv-formats"></span>
+          <button class="pv-close" aria-label="Close preview" title="Close preview">${ICONS.close}</button>
+        </header>
+        <div class="pv-msg" role="status" aria-live="polite"></div>
+        <iframe class="pv-frame" title="Report preview" referrerpolicy="no-referrer" hidden></iframe>
       </section>`;
     const $ = <T extends Element>(s: string): T => this.root.querySelector<T>(s)!;
     this.els = { panel: $(".panel"), body: $(".body"), input: $("textarea"), form: $("form"), status: $(".status"),
-      launcher: $(".launcher"), ctx: $(".ctx"), history: $(".history"), live: $(".sr-only[aria-live=assertive]") };
+      launcher: $(".launcher"), ctx: $(".ctx"), history: $(".history"), live: $(".sr-only[aria-live=assertive]"),
+      preview: $(".preview"), previewFrame: $(".pv-frame"), previewMsg: $(".pv-msg"), previewTitle: $(".pv-title"),
+      previewFormats: $(".pv-formats") };
+    $(".pv-close").addEventListener("click", () => this.closePreview());
     this.els.launcher.addEventListener("click", () => this.toggle());
     $(".btn-close").addEventListener("click", () => this.close());
     $(".btn-new").addEventListener("click", () => this.newConversation());
@@ -610,6 +632,16 @@ export class PmijChatElement extends HTMLElement {
     const label = a.status === "completed" ? "Ready" : a.status === "failed" ? "Failed" : a.status === "cancelled" ? "Cancelled" : (a.progress_message || "Queued");
     box.innerHTML = `<div><strong>📄 ${escapeHtml(a.title || "Report")}</strong> — ${escapeHtml(label)}</div>
       ${a.status !== "completed" && a.status !== "failed" ? `<div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div style="width:${pct}%"></div></div>` : ""}`;
+    const previewable = this.previewableFiles(a);
+    if (previewable.length) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "preview-btn";
+      btn.textContent = "Preview";
+      btn.setAttribute("aria-label", `Preview ${a.title || "report"}`);
+      btn.addEventListener("click", () => void this.openPreview(a, previewable[0]));
+      box.appendChild(btn);
+    }
     for (const f of a.files || []) {
       const link = document.createElement("a");
       link.href = this.gatewayUrl(f.download_url);
@@ -624,7 +656,8 @@ export class PmijChatElement extends HTMLElement {
     return box;
   }
 
-  /** Pod action button: click -> inline confirmation -> POST /pod-actions/{id}/execute {confirm: true}. */
+  /** Pod action button: click -> inline confirmation -> POST /pod-actions/{id}/execute {confirm: true}.
+   *  Volume buttons (confirm: false) skip the inline confirmation: the click sends one step. */
   private renderPodAction(a: Attachment): HTMLElement {
     const id = a.id || "";
     const box = document.createElement("div");
@@ -698,7 +731,10 @@ export class PmijChatElement extends HTMLElement {
       button("Cancel", "pa-cancel", () => { this.confirming.delete(id); this.renderMessages(); });
     } else {
       const again = (a.status === "failed" || a.status === "partial") && !a.repeatable;
-      button(again ? "Try again" : (a.label || "Run"), "pa-run", () => { this.confirming.add(id); this.renderMessages(); },
+      // Volume buttons (confirm: false) send one step on click; every other action asks first.
+      const direct = a.confirm === false;
+      button(again ? "Try again" : (a.label || "Run"), "pa-run",
+        direct ? () => void this.runPodAction(a, multi ? targets : undefined) : () => { this.confirming.add(id); this.renderMessages(); },
         multi && targets.length === 0);
     }
     box.appendChild(row);
@@ -725,6 +761,68 @@ export class PmijChatElement extends HTMLElement {
       this.saveState();
       this.renderMessages();
     }
+  }
+
+  // ------------------------------------------------------------------ report preview
+  private previewableFiles(a: Attachment): ReportFileRef[] {
+    if (a.status !== "completed" || !a.report_id) return [];
+    const files = (a.files || []).filter((f) => f.file_id && PREVIEW_FORMATS.includes(f.format));
+    return files.sort((x, y) => PREVIEW_FORMATS.indexOf(x.format) - PREVIEW_FORMATS.indexOf(y.format));
+  }
+
+  /** Shows a PDF/HTML report in the pane beside the chat. In the Rails gateway the session cookie
+   *  authenticates the iframe; in bearer-token mode a short-lived preview link is requested first. */
+  private async openPreview(a: Attachment, f: ReportFileRef): Promise<void> {
+    const seq = ++this.previewSeq;
+    const { preview, previewFrame: frame, previewMsg: msg, previewTitle: title, previewFormats: formats } = this.els;
+    title.textContent = a.title || "Report";
+    formats.innerHTML = "";
+    const options = this.previewableFiles(a);
+    if (options.length > 1) {
+      for (const o of options) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = o.format.toUpperCase();
+        b.setAttribute("aria-pressed", String(o === f));
+        b.addEventListener("click", () => { if (o !== f) void this.openPreview(a, o); });
+        formats.appendChild(b);
+      }
+    }
+    frame.hidden = true;
+    frame.src = "about:blank";
+    msg.hidden = false;
+    msg.textContent = "Loading preview…";
+    preview.classList.add("open");
+    const base = `${this.apiBase}/reports/${encodeURIComponent(a.report_id!)}/files/${encodeURIComponent(f.file_id!)}`;
+    let src = `${base}/preview`;
+    if (this.authToken) {
+      try {
+        const link = await this.api(`${base}/preview-link`, { method: "POST" });
+        src = this.gatewayUrl(String(link?.url || ""));
+      } catch (err) {
+        if (seq === this.previewSeq) msg.textContent = `Preview unavailable: ${(err as Error).message}`;
+        return;
+      }
+    }
+    if (seq !== this.previewSeq || !src.startsWith("/")) return;
+    // HTML reports run their own chart script: sandboxed without same-origin access. The browser's PDF
+    // viewer does not work in a sandboxed frame; the PDF response itself carries no script.
+    if (f.format === "html") frame.setAttribute("sandbox", "allow-scripts");
+    else frame.removeAttribute("sandbox");
+    frame.title = `${a.title || "Report"} (${f.format.toUpperCase()} preview)`;
+    frame.src = src;
+    msg.hidden = true;
+    frame.hidden = false;
+    this.root.querySelector<HTMLButtonElement>(".pv-close")?.focus();
+  }
+
+  private closePreview(focusChat = true): void {
+    this.previewSeq++;
+    if (!this.els.preview.classList.contains("open")) return;
+    this.els.preview.classList.remove("open");
+    this.els.previewFrame.src = "about:blank";
+    this.els.previewFrame.hidden = true;
+    if (focusChat) this.els.input.focus();
   }
 
   private async download(url: string, filename: string): Promise<void> {

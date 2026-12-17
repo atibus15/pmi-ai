@@ -55,6 +55,43 @@ async def test_report_generation_and_authorized_download(app_client, tokens, ind
     assert (await app_client.get(f"/api/v1/reports/{report_id}", headers=auth(tokens["admin"]))).status_code == 200
 
 
+async def test_report_preview_inline_and_ticket_bound(app_client, tokens) -> None:
+    today = datetime.now(UTC).date()
+    spec = {"report_type": "availability", "period_start": str(today - timedelta(days=3)),
+            "period_end": str(today - timedelta(days=1)), "formats": ["pdf", "xlsx", "html"]}
+    rid = (await app_client.post("/api/v1/reports", json=spec, headers=auth(tokens["operator"]))).json()["id"]
+    await app_client.drain()
+    report = (await app_client.get(f"/api/v1/reports/{rid}", headers=auth(tokens["operator"]))).json()
+    files = {f["format"]: f for f in report["files"]}
+    base = f"/api/v1/reports/{rid}/files"
+
+    # Bearer (Rails gateway): inline, framable by our own origin only.
+    pdf = await app_client.get(f"{base}/{files['pdf']['file_id']}/preview", headers=auth(tokens["operator"]))
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+    assert pdf.headers["content-disposition"].startswith("inline")
+    assert pdf.headers["x-frame-options"] == "SAMEORIGIN"
+    assert pdf.headers["content-security-policy"] == "frame-ancestors 'self'"
+
+    # Ticket (iframe in the dashboard): no bearer header needed; HTML stays sandboxed.
+    link = await app_client.post(f"{base}/{files['html']['file_id']}/preview-link", headers=auth(tokens["operator"]))
+    assert link.status_code == 200 and link.json()["expires_in"] <= 300
+    html = await app_client.get(link.json()["url"])
+    assert html.status_code == 200 and html.headers["content-security-policy"].startswith("sandbox allow-scripts;")
+    assert "frame-ancestors 'self'" in html.headers["content-security-policy"]
+
+    # The ticket is bound to its file, is not an access token, and other users cannot get one.
+    ticket = link.json()["url"].split("ticket=", 1)[1]
+    other = await app_client.get(f"{base}/{files['pdf']['file_id']}/preview?ticket={ticket}")
+    assert other.status_code == 401
+    assert (await app_client.get(f"/api/v1/reports/{rid}", headers=auth(ticket))).status_code == 401
+    assert (await app_client.get(f"{base}/{files['pdf']['file_id']}/preview")).status_code == 401
+    assert (await app_client.post(f"{base}/{files['pdf']['file_id']}/preview-link",
+                                  headers=auth(tokens["north"]))).status_code == 404
+    # Spreadsheets are not previewable.
+    xlsx = await app_client.post(f"{base}/{files['xlsx']['file_id']}/preview-link", headers=auth(tokens["operator"]))
+    assert xlsx.status_code == 400
+
+
 async def test_report_site_authorization(app_client, tokens) -> None:
     today = datetime.now(UTC).date()
     spec = {"report_type": "site_performance", "period_start": str(today - timedelta(days=3)),
@@ -161,4 +198,4 @@ async def test_health_endpoints(app_client, database) -> None:
     assert (await app_client.get("/health/live")).json()["status"] == "alive"
     ready = (await app_client.get("/health/ready")).json()
     assert ready["checks"]["database"]["status"] == "ok"
-    assert ready["checks"]["database"]["migration"] == "0001_initial"
+    assert ready["checks"]["database"]["migration"] == "0003_tmsupport_links"

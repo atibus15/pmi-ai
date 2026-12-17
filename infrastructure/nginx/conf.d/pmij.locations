@@ -50,6 +50,20 @@ location = /api/v1/auth/login {
     proxy_set_header X-Forwarded-Proto $scheme;
 }
 
+# LINE Messaging API webhook (signature-verified by the api) and the attachment URLs LINE fetches.
+# Must be reachable over public HTTPS (TMSUPPORT_PUBLIC_BASE_URL); the api answers 404 while disabled.
+location ^~ /webhooks/line {
+    limit_req zone=api burst=40 nodelay;
+    client_max_body_size 1m;
+    proxy_pass http://pmij_api;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Request-ID $req_id;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+
 location /api/ {
     limit_req zone=api burst=40 nodelay;
     proxy_pass http://pmij_api;

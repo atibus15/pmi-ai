@@ -354,6 +354,24 @@ partially verified · ⬜ not done.
   * **Knowledge base:** TM-KNX-REMOTE-CONTROL lists the Pod types (re-ingest `knowledge/pmij` to apply).
   * **Tests:** 181 backend tests passed (1 skipped: live MCP needs the mock CMS), 46 MCP tests passed, ruff passes.
   * **Not verified:** re-ingestion of the knowledge file, a live model run, typecheck, and a click in a browser.
+* 2026-12-12: `load_menthol` replaced `load_regular` (project owner: regular is the same as tobacco). Load buttons:
+  tobacco on 1A/1B, menthol on 2A/2B, aromatic on 3A/3B; still eight KNX functions.
+  * "Load regular" in an answer now offers Load tobacco; routing also recognises "menthol".
+  * **Tests:** 47 MCP tests passed; the Pod action, agent and LLM backend tests passed (100); ruff passes. The full
+    backend run had 1 failure and 7 errors because `knowledge/samples/` is empty: commit f1e81d2 deleted the
+    sample files the RAG tests use. That is not related to this change.
+  * **Not verified:** re-ingestion of the knowledge file, a live model run, a click in a browser.
+* 2026-12-12: Volume up / Volume down buttons no longer ask for confirmation (project owner): one click sends one
+  step. Every other Pod action still asks first.
+  * **Backend:** `ACTIONS[...]["confirm"] = False` for volume; the attachment carries `meta.confirm`. The API
+    still requires `{confirm: true}`, which the click sends. Permission, allowlists, step cooldown, rate limit and
+    audit logging are unchanged. The action note tells the model volume needs no confirmation.
+  * **Widget and admin page:** a button with `confirm: false` runs on click; older attachments without the
+    field keep the confirmation.
+  * **Knowledge base:** TM-KNX-REMOTE-CONTROL says volume buttons send on click.
+  * **Tests:** 65 Pod action backend tests passed (unit and integration); ruff and mypy pass; widget `tsc` and
+    tests (5 passed) and admin `tsc` pass (run in a `node:22-alpine` container).
+  * **Not verified:** a click in a real browser, a live model run.
 
 ## Pending production integration requirements
 
@@ -364,3 +382,195 @@ partially verified · ⬜ not done.
    model server; evaluate answer quality on real support documents.
 4. Production secrets, TLS certificates, backups to off-host storage, monitoring/alerting targets.
 5. Load real support TXT documents and review relevance thresholds (`RAG_MIN_SIMILARITY`) on them.
+
+* 2026-12-14: Flavour / flavour-station report requests produce a ScentXP session report.
+  * **Problem:** "Generate report for usage of the flavor station ... best and unpopular flavor" was given
+    report type `custom` by the real LLM. It ran the CMS incident pipeline and produced an empty operations report
+    (0 devices, n/a availability) instead of using `list_table_sessions`.
+  * **Changes:**
+    * `reconcile_report_type` (`app/reporting/spec.py`) runs after the LLM spec extraction. It switches to
+      `scentxp_sessions` when the request uses session wording (flavour, flavour station, sessions, fire rate,
+      ScentXP, funnel ...) and no operations wording (incident, SLA, availability, uptime, downtime, fault, MTTR,
+      RCA, device health ...). It keeps the model's period, title and Pods and clears site/device ids.
+    * `REPORT_SPEC_PROMPT` says the flavour station is the ScentXP Pods and that `custom` and the other types are
+      only for CMS devices, incidents and availability.
+    * Session analytics add `least_flavors` (the 5 least released flavours, when more than 3 were released), a
+      "Least released flavours" finding and `least_flavors` in the narrative hints. Flavours never released do
+      not appear in session data, so they cannot be listed.
+  * **Tests:** `make test-backend`: 179 passed, 1 skipped, 2 failed, 7 errors. The new tests
+    (`test_llm_report_type_is_reconciled`, `test_least_released_flavours`) pass. Unrelated to this change, the
+    failures and errors come from the missing `/knowledge/samples` files in the test container and
+    `test_pod_actions.py::test_action_note_lists_the_buttons_that_can_appear` (uncommitted Pod action work).
+    Not verified: a real-LLM run of the original request through the chat.
+
+* 2026-12-14: Report preview beside the chat (no download needed).
+  * **Backend** (`app/api/v1/reports.py`):
+    * `GET /api/v1/reports/{id}/files/{file_id}/preview` serves a PDF or HTML file inline. It sends
+      `X-Frame-Options: SAMEORIGIN`, `no-store` and `Referrer-Policy: no-referrer`. HTML gets the sandbox CSP
+      (`sandbox allow-scripts`, no same-origin access) plus `frame-ancestors 'self'`. A PDF gets only
+      `frame-ancestors 'self'`, because a sandbox would break the browser's PDF viewer. XLSX files return 400.
+      Each preview is audited as `report.preview`.
+    * Access goes through the same ownership / read-all check as download (`_report_file`), authenticated by
+      either a bearer token or `?ticket=`.
+    * `POST .../preview-link` (bearer) returns a 2-minute ticket bound to user + report + file
+      (`create_preview_ticket`, audience `pmij-report-preview`, type `report_preview`). The ticket is not
+      accepted as an access token. Iframes cannot send a bearer header, which is why the ticket exists.
+  * **Admin Assistant:** completed reports get a "Preview" button. The preview opens in the right column
+    (PDF by default, PDF/HTML toggle when both exist; Close or Escape returns to Page context).
+  * **Chat widget:** "Preview" button on report attachments. The preview pane docks beside the chat panel and
+    covers the screen below 1100 px or when the chat is full screen. Escape closes the preview first. In
+    bearer-token mode it requests a preview link; in the Rails gateway the iframe uses `/ai/.../preview`
+    with the session cookie.
+  * **Rails:** `ai_reports#preview` route and action, with the path added to `PmijAiService::ALLOWED_PATHS`. It
+    sets the same CSP / framing headers. A host CSP must allow `frame-src 'self'`.
+  * **Tests:**
+    * New `test_report_preview_inline_and_ticket_bound` (inline headers, HTML sandbox, ticket bound to its
+      file, ticket rejected as an access token, no auth → 401, other user → 404, XLSX → 400) passes.
+    * Full `make test-backend` run: 180 passed, 1 skipped, 2 failed, 7 errors, all from the existing failures
+      noted above.
+    * Widget `tsc --noEmit` and its 5 node tests pass; admin `tsc --noEmit` passes (node:22-alpine container).
+    * Not verified: the preview in a real browser (PDF viewer inside the iframe, docking layout), the Rails
+      action (no Rails app in this repo to run it), and the widget bundle build.
+
+* 2026-12-14 (**superseded on 2026-12-15**, see the next entry: the internal endpoint, service token, compose
+  profile and the changes inside `tmsupport/` were removed): tmsupport (LINE/Telegram ticket bot) integrated:
+  shared AI brain (project owner chose this scope; translation/transcription stay on OpenAI direct).
+  * **Backend:**
+    * `POST /internal/v1/tmsupport/assess` (`app/api/tmsupport.py`, `app/services/tmsupport.py`) needs the
+      `X-Tmsupport-Token` header (`TMSUPPORT_SERVICE_TOKEN`, separate from `INTERNAL_API_TOKEN`). It returns 404
+      unless `TMSUPPORT_ENABLED`, is rate limited and audited (`tmsupport.assess`). LLM usage is persisted.
+      `/internal` is already blocked by NGINX.
+    * The endpoint runs a hybrid search with `relevant_only=True` over the indexed support matrix and puts the
+      customer report, documents and precedents through `wrap_untrusted` / `to_untrusted_json`. It then calls
+      `structured` with `TMSUPPORT_ASSESS_PROMPT` and applies the bot's original post-checks: the P1 wording
+      guard, a reference that must come from the evidence, lists capped at 6 and a non-empty reply.
+    * No relevant chunk and no precedent → `{"assessment": null}`.
+    * The mock LLM has a deterministic `tmsupport_assess` branch. The production validator checks the token
+      when the feature is enabled.
+  * **tmsupport:**
+    * `incident_kb.assess_incident` calls the backend when `PMIJ_AI_URL` is set (stdlib HTTP, no new
+      dependency). It maps "Resolved ticket #N" ↔ `HIST-N` and passes the ticket id.
+    * If the backend fails, the bot sends no guidance and does not fall back silently to the local matrix.
+      Without `PMIJ_AI_URL` the original local mode is unchanged.
+    * `TMSUPPORT_MEDIA_DIR` sets the LINE media directory.
+    * New Dockerfile and `.dockerignore`: no `.env`, databases, logs or media in the image; non-root; ffmpeg.
+    * `*.db` added to `tmsupport/.gitignore`: `tickets.db` was not ignored before.
+  * **Compose:** profile `tmsupport` with `tmsupport-telegram`, `tmsupport-line` (127.0.0.1:8811) and
+    `tmsupport-web` (127.0.0.1:8812), the `tmsupport-data` volume, and env-example entries.
+  * **Tests:**
+    * New backend tests pass: `tests/unit/test_tmsupport.py` (5) and `test_tmsupport_assess_endpoint` (disabled
+      → 404, missing/wrong/internal token → 401, no evidence → null, precedent → assessment, empty → 422).
+    * Full backend run: 186 passed, 1 skipped, same 2 failed / 7 errors as above (missing knowledge samples,
+      pending Pod-action test).
+    * tmsupport `unittest`: 29 of 30 pass, including the 3 new `tests/test_pmij_ai_remote.py`. The failure,
+      `test_web_app.test_specialist_can_reply_to_ticket`, is an existing test that calls the real OpenAI
+      translation API (rejected under the placeholder key).
+    * `docker compose config` passes with the profile. The image builds, has no secrets or data, runs as uid
+      10001 and imports its modules.
+  * **Not verified:**
+    * The containers were not started. That would connect the live Telegram/LINE bots while the systemd
+      services may still be polling.
+    * No real-LLM assessment against the indexed matrix.
+    * The LINE webhook was not run through the tunnel.
+
+* 2026-12-15: tmsupport rebuilt inside the app. The project owner asked for no runtime use of the `tmsupport/`
+  folder (reference only) and for all configuration in the root `.env`.
+  * **Backend package `app/tmsupport/`:** a port of the bot's `ticketing.py`, `bot.py`, `line_bot.py`,
+    `messaging.py` and `translation.py`. The behaviour is the same on both platforms:
+    * access requests with admin/operator-admin approval;
+    * tickets and the guided shortcut menus;
+    * staff commands;
+    * attachments and transcripts;
+    * the recovery Yes/No workflow;
+    * close with a verified resolution, which becomes a precedent for later guidance.
+  * **Platform clients:** thin httpx clients for the Telegram Bot API and the LINE Messaging API. No new Python
+    dependencies. Error messages never carry the bot token.
+  * **Where it runs:**
+    * Telegram long polling and the retried notification outbox run inside the api process holding the Redis
+      lock `tmsupport:leader`.
+    * LINE calls `POST /webhooks/line`, which checks the HMAC signature, answers 200 at once and handles events in
+      the background in order per user. NGINX routes `/webhooks/line`.
+    * LINE fetches media from `/webhooks/line/media/<token>`. Only stored attachment tokens resolve; responses are
+      sandboxed with nosniff.
+  * **Storage:**
+    * Postgres tables `tmsupport_*` (migration `0002_tmsupport`, verified against the models with Alembic's
+      comparison: no differences).
+    * Attachments of both platforms go to object storage (documents bucket, `tmsupport/media/`). A Telegram photo
+      can now be forwarded to a LINE user, which the old bot could not do.
+    * Guided-input state is in the database, so it survives restarts.
+  * **Guidance:** calls `services.tmsupport.assess_report` in-process. The internal endpoint, its service token
+    and `TMSUPPORT_INSTRUCTIONS_FILE` were removed. The rules still relevant from `BOT-INSTRUCTIONS.txt` were added
+    to `TMSUPPORT_ASSESS_PROMPT`: scent-delay check, "support trial" wording, one action at a time.
+  * **Support desk page (dashboard):** replaces the old web desk and its separate passwords.
+    * Permissions: `tmsupport:view` and `tmsupport:reply` (the support role also gets these) and
+      `tmsupport:manage` (admin).
+    * Features: queue filters, the conversation with translations, guidance, attachments download,
+      reply / close with resolution / reopen / assign, and bot accounts and access requests.
+    * Every action is audited.
+  * **Settings:** `TMSUPPORT_*` in `.env`. The production validator requires a platform token, an OpenAI key and,
+    for LINE, the channel secret and an https public URL.
+  * **Image and compose:** the backend image now includes ffmpeg. The three tmsupport containers and their volume
+    were removed from compose.
+  * **Import:** `python -m app.tmsupport.import_sqlite tickets.db --media-dir media` imports the old database and
+    keeps ticket numbers.
+  * **`tmsupport/` folder:** my earlier edits there were reverted (Dockerfile, `.dockerignore` and test removed)
+    and the folder is git-ignored.
+  * **Tests:**
+    * `tests/unit/test_tmsupport.py`: 10 pass.
+    * New `tests/integration/test_tmsupport_flow.py`: 4 pass, with fake Telegram/LINE clients. They cover access
+      request → approval, ticket → guidance → recovery buttons, staff reply and close with learned resolution,
+      desk API permissions, LINE signature, the media route and the SQLite import.
+    * Full backend run: 194 passed, 1 skipped, 2 failed, 7 errors. These are the same failures as before
+      (missing `knowledge/samples`, pending Pod-action test); `test_health_endpoints` now expects `0002_tmsupport`.
+    * `docker compose config` and `nginx -t` pass.
+    * Ruff and mypy clean.
+    * Admin `tsc` and the production `vite build` pass.
+  * **Not verified:**
+    * No real Telegram/LINE traffic and no real OpenAI translation/transcription: the api was not restarted with
+      `TMSUPPORT_ENABLED=true`.
+    * The import was not run on the real `tickets.db`.
+    * The Support desk page was not checked in a browser.
+
+* 2026-12-15 (later): bot accounts can be bound to dashboard users (`tmsupport_accounts.app_user_id`,
+  migration `0003_tmsupport_links`). The legacy `tmsupport/.env` values were moved into the root `.env` under the
+  `TMSUPPORT_*` names, with a backup and `TMSUPPORT_ENABLED=false`; `PUBLIC_MEDIA_BASE_URL` was empty there.
+  * **Linking:** in Support desk → "Link my bot account" a user creates a one-time code and sends `/link CODE` to
+    the bot.
+    * Codes are 8 characters, stored hashed, valid 10 minutes, single use and bound to one platform.
+    * Redeem attempts are rate limited to 5/min per chat. Every link and unlink is audited.
+    * Each dashboard user has at most one bound account per platform.
+  * **Effect on bot roles:** a bound account acts with the dashboard permissions.
+    * `tmsupport:manage` gives bot admin and `tmsupport:reply` gives specialist. This raises the stored role,
+      never lowers it, and covers approvals, notifications and assignment.
+    * A deactivated dashboard user has no bot access.
+    * A chat account created by linking gets the baseline role "operator", so unlinking removes the staff rights.
+  * **Unlinking:** `/unlink` in the bot, `DELETE /tmsupport/me/links/{platform}`, or for admins
+    `DELETE /tmsupport/accounts/{platform}/{user_id}/link`. The accounts list shows the bound user and the
+    effective role.
+  * **Tests:**
+    * New `test_link_bot_account_to_dashboard_user`: wrong-platform code, single use, derived role, notifications,
+      deactivation, unlink.
+    * Full backend run: 195 passed, 1 skipped, the same 2 failed and 7 errors as before.
+    * Ruff and mypy are clean, and the Alembic comparison shows no differences for the tmsupport tables.
+    * Admin `tsc` passes.
+  * **Not verified:** a real `/link` through Telegram or LINE (the bots are still disabled).
+* 2026-12-15: Change-password form on "Users & roles".
+  * **What changed:** each local user row has a "Password" button that opens a form with new password, confirmation
+    and a show-passwords toggle. It checks the same strength rules as `validate_password_strength` and the match
+    before sending `PATCH /admin/users/{id}` with only `password`. The server still enforces the rules, refuses
+    non-local users and audit-logs `password_changed` (no backend change was needed).
+  * The optional password field was removed from the Edit form, so passwords change only through the new form.
+    The Add form now asks for the password twice.
+  * **Tests:** admin `tsc` and `vite build` pass in a `node:22-alpine` container.
+  * **Not verified:** the form in a browser against the running stack; no Playwright test was added.
+* 2026-12-15: tmsupport translation/transcription now use `OPENAI_API_KEY`; the separate `TMSUPPORT_OPENAI_API_KEY`
+  setting was removed (config, docker-compose, `.env` examples, docs, tests). The old value in the local `.env` was
+  commented out, not deleted.
+  * **Tests:** the tmsupport unit and integration tests pass (15 passed); ruff and mypy are clean. The recreated
+    API container reports a translation key set.
+  * **Not verified:** a real translation call with the main key.
+* 2026-12-15: Deployed the two changes above to the dev stack with `make up`. All containers are healthy, the served
+  admin bundle contains the password form, and the API no longer has `TMSUPPORT_OPENAI_API_KEY`.
+  * `make smoke` fails at step 3: it expects the sample article `KB-1042`, but `knowledge/samples/` is empty
+    (only the PMIJ Support Matrix is indexed). The search itself returns 200 with hits. Steps 1, 2, 4 and 5 pass
+    when step 3 is skipped. The smoke script needs a query that matches the current knowledge base.

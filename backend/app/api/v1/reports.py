@@ -15,19 +15,21 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from croniter import croniter
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 
-from app.api.deps import DB, CurrentUser, require
+from app.api.deps import DB, CurrentUser, get_principal, require
 from app.core.config import get_settings
 from app.core.errors import AppError, NotFoundError
 from app.core.storage import get_storage
 from app.models import Report, ReportFile, ReportRun, ReportSchedule, ReportSnapshot
-from app.reporting.service import cancel_report, create_report, get_report_for_user, retry_report
+from app.reporting.service import cancel_report, create_report, get_report_for_user, principal_for_user, retry_report
 from app.reporting.spec import REPORT_TITLES, ReportSpec
 from app.security.permissions import P, Principal
+from app.security.ratelimit import check_rate_limit
+from app.security.tokens import PREVIEW_TTL_SECONDS, create_preview_ticket, decode_preview_ticket
 from app.services.audit import audit
 from app.services.serializers import report_brief
 
@@ -115,14 +117,20 @@ async def delete(report_id: uuid.UUID, db: DB, principal: CurrentUser) -> None:
     await audit(db, action="report.delete", resource_type="report", resource_id=report_id, actor_id=principal.user_id)
 
 
-@router.get("/reports/{report_id}/files/{file_id}/download")
-async def download(report_id: uuid.UUID, file_id: uuid.UUID, db: DB, principal: CurrentUser) -> Response:
+async def _report_file(db: DB, principal: Principal, report_id: uuid.UUID, file_id: uuid.UUID) -> ReportFile:
+    """The file, if the user may read the report (ownership / read-all checked in get_report_for_user)."""
     report = await get_report_for_user(db, principal, report_id)
     file = await db.get(ReportFile, file_id)
     if file is None or file.report_id != report.id:
         raise NotFoundError("File not found")
     if report.expires_at and report.expires_at < datetime.now(UTC):
         raise NotFoundError("Report has expired")
+    return file
+
+
+@router.get("/reports/{report_id}/files/{file_id}/download")
+async def download(report_id: uuid.UUID, file_id: uuid.UUID, db: DB, principal: CurrentUser) -> Response:
+    file = await _report_file(db, principal, report_id, file_id)
     data = await get_storage().aget_bytes(get_settings().s3_bucket_reports, file.storage_key)
     await audit(db, action="report.download", resource_type="report_file", resource_id=file.id, actor_id=principal.user_id,
                 details={"format": file.format})
@@ -134,6 +142,59 @@ async def download(report_id: uuid.UUID, file_id: uuid.UUID, db: DB, principal: 
     if file.format == "html":
         # HTML reports contain inline Plotly JS; sandbox them if opened from our origin.
         headers["Content-Security-Policy"] = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:"
+    return Response(content=data, media_type=file.content_type, headers=headers)
+
+
+# --------------------------------------------------------------------------------------- preview
+# Reports are previewed in an iframe beside the chat. An iframe cannot send the bearer header, so the
+# dashboard / bearer-mode widget first asks for a short-lived ticket bound to user + report + file; the
+# Rails gateway (session cookie) proxies the bearer-authenticated GET instead.
+PREVIEW_FORMATS = {"html", "pdf"}
+_HTML_PREVIEW_CSP = ("sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; "
+                     "style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'")
+
+
+def _previewable(file: ReportFile) -> ReportFile:
+    if file.format not in PREVIEW_FORMATS:
+        raise AppError("Only PDF and HTML reports can be previewed", code="not_previewable")
+    return file
+
+
+@router.post("/reports/{report_id}/files/{file_id}/preview-link")
+async def preview_link(report_id: uuid.UUID, file_id: uuid.UUID, db: DB, principal: CurrentUser) -> dict[str, Any]:
+    _previewable(await _report_file(db, principal, report_id, file_id))
+    ticket = create_preview_ticket(principal.user_id, report_id, file_id)
+    return {"url": f"/api/v1/reports/{report_id}/files/{file_id}/preview?ticket={ticket}",
+            "expires_in": PREVIEW_TTL_SECONDS}
+
+
+@router.get("/reports/{report_id}/files/{file_id}/preview")
+async def preview(
+    report_id: uuid.UUID, file_id: uuid.UUID, request: Request, db: DB,
+    ticket: Annotated[str | None, Query(max_length=2048)] = None,
+    authorization: Annotated[str | None, Header()] = None,
+) -> Response:
+    if ticket:
+        user_id = decode_preview_ticket(ticket, report_id, file_id)
+        principal = await principal_for_user(db, user_id)
+        await check_rate_limit(f"user:{principal.user_id}", get_settings().rate_limit_per_minute)
+    else:
+        principal = await get_principal(request, db, authorization)
+    file = _previewable(await _report_file(db, principal, report_id, file_id))
+    data = await get_storage().aget_bytes(get_settings().s3_bucket_reports, file.storage_key)
+    await audit(db, action="report.preview", resource_type="report_file", resource_id=file.id, actor_id=principal.user_id,
+                details={"format": file.format})
+    headers = {
+        "Content-Disposition": f'inline; filename="{file.filename}"',
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
+        "Referrer-Policy": "no-referrer",
+        # Framable only by our own pages (the dashboard, or the Rails page through the /ai gateway).
+        "X-Frame-Options": "SAMEORIGIN",
+        # HTML reports run inline Plotly JS: sandboxed (opaque origin, no API access). A sandbox would break
+        # the browser's PDF viewer, so PDFs only restrict who may frame them.
+        "Content-Security-Policy": _HTML_PREVIEW_CSP if file.format == "html" else "frame-ancestors 'self'",
+    }
     return Response(content=data, media_type=file.content_type, headers=headers)
 
 
