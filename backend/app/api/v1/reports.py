@@ -26,7 +26,7 @@ from app.core.errors import AppError, NotFoundError
 from app.core.storage import get_storage
 from app.models import Report, ReportFile, ReportRun, ReportSchedule, ReportSnapshot
 from app.reporting.service import cancel_report, create_report, get_report_for_user, principal_for_user, retry_report
-from app.reporting.spec import REPORT_TITLES, ReportSpec
+from app.reporting.spec import REPORT_TITLES, ChartRequest, ReportSpec
 from app.security.permissions import P, Principal
 from app.security.ratelimit import check_rate_limit
 from app.security.tokens import PREVIEW_TTL_SECONDS, create_preview_ticket, decode_preview_ticket
@@ -47,6 +47,20 @@ def _report_out(r: Report) -> dict[str, Any]:
 @router.get("/report-templates")
 async def templates(_: CurrentUser) -> list[dict[str, Any]]:
     return [{"report_type": k.value, "title": v} for k, v in REPORT_TITLES.items()]
+
+
+@router.get("/report-chart-options")
+async def chart_options(_: CurrentUser) -> dict[str, Any]:
+    """Chart types and the computed datasets they can show, per report family (for the report form)."""
+    from app.reporting.chart_catalog import CHART_TYPES, DATASETS, DEFAULT_DATASET
+
+    return {
+        "types": [{"type": k, "label": v} for k, v in CHART_TYPES.items()],
+        "datasets": {fam: [{"key": k, "title": d.title, "kind": d.kind} for k, d in DATASETS.items() if d.family == fam]
+                     for fam in ("sessions", "operations")},
+        "defaults": DEFAULT_DATASET,
+        "families": {t.value: ("sessions" if t.value == "scentxp_sessions" else "operations") for t in REPORT_TITLES},
+    }
 
 
 @router.post("/reports", status_code=202)
@@ -207,6 +221,7 @@ class ScheduleIn(BaseModel):
     site_ids: list[str] = Field(default_factory=list)
     formats: list[str] = Field(default_factory=lambda: ["pdf", "xlsx"])
     sla_target: float = Field(default=99.0, ge=50, le=100)
+    charts: list[ChartRequest] = Field(default_factory=list, max_length=12)
     is_active: bool = True
 
     @field_validator("cron")

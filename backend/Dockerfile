@@ -9,11 +9,31 @@ COPY --from=ghcr.io/astral-sh/uv:0.8 /uv /uvx /bin/
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv UV_PYTHON_DOWNLOADS=never
 # INSTALL_ML=true installs sentence-transformers + CPU torch (BAAI/bge-m3 embeddings, reranker).
 ARG INSTALL_ML=true
+# TARGETARCH is injected automatically by BuildKit: "amd64" on x86_64, "arm64" on Apple Silicon /
+# Graviton. Available for future arch-specific logic if needed.
+ARG TARGETARCH
 WORKDIR /build
 COPY pyproject.toml uv.lock ./
+
+# Layer 1 — base deps without ML extras.  Small, fast, independent cache layer.
+# Changes to ML extras do NOT invalidate this layer.
 RUN --mount=type=cache,target=/root/.cache/uv \
-    if [ "$INSTALL_ML" = "true" ]; then EXTRA="--extra ml"; else EXTRA=""; fi; \
-    uv sync --frozen --no-dev --no-install-project $EXTRA
+    uv sync --frozen --no-dev --no-install-project
+
+# Layer 2 — torch only (~800 MB wheel), isolated so it survives unrelated dep changes.
+# Always use the pytorch-cpu index — it has CPU-only wheels for x86_64 AND arm64.
+# Never use PyPI for torch: PyPI bundles CUDA/nvidia (~500 MB of GPU deps useless on M3/no-GPU).
+RUN --mount=type=cache,target=/root/.cache/uv \
+    if [ "$INSTALL_ML" = "true" ]; then \
+      uv pip install --python /opt/venv/bin/python "torch>=2.5.1" \
+        --index-url https://download.pytorch.org/whl/cpu; \
+    fi
+
+# Layer 3 — remaining ML extras (sentence-transformers etc.).  torch is already present above.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    if [ "$INSTALL_ML" = "true" ]; then \
+      uv pip install --python /opt/venv/bin/python "sentence-transformers>=3.3.1"; \
+    fi
 
 # ---------------------------------------------------------------- runtime
 FROM ${PYTHON_IMAGE} AS runtime

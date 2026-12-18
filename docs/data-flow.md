@@ -140,7 +140,8 @@ sequenceDiagram
     M->>M: verify assertion, check permission, scope + post-filter by site
 ```
 
-Admin dashboard users skip Rails: `POST /api/v1/auth/login` → Argon2 check → local access token.
+Admin dashboard users skip Rails: `POST /api/v1/auth/login` → Argon2 check → local access token
+(2 days, renewed by `POST /api/v1/auth/refresh` on user activity).
 Files: `security/tokens.py`, `security/permissions.py`, `services/auth.py`, `api/deps.py`,
 `mcp-server/pmij_mcp/auth.py`, Rails `pmij_ai_token_service.rb`.
 

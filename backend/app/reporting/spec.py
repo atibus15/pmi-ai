@@ -20,6 +20,7 @@ from typing import Literal, cast
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.config import get_settings
+from app.reporting.chart_catalog import DATASETS, family_for, normalize_type, parse_chart_requests
 
 
 class ReportType(StrEnum):
@@ -54,6 +55,30 @@ REPORT_TITLES = {
 PODS = ("1A", "1B", "2A", "2B", "3A", "3B")
 
 Format = Literal["pdf", "xlsx", "html"]
+
+
+class ChartRequest(BaseModel):
+    """A chart the user asked for: a chart type and, optionally, which computed figures it shows (see
+    ``chart_catalog``). The report draws it first; the figures always come from the analytics engine."""
+
+    type: str = Field(description="chart type, e.g. pie, line, heatmap (synonyms such as donut are accepted)")
+    data: str | None = Field(default=None, max_length=40, description="dataset key; empty = the chart's default")
+    title: str | None = Field(default=None, max_length=120)
+
+    @field_validator("type")
+    @classmethod
+    def _type(cls, v: str) -> str:
+        return normalize_type(v)
+
+    @field_validator("data")
+    @classmethod
+    def _data(cls, v: str | None) -> str | None:
+        if v in (None, "", "default", "null"):
+            return None
+        key = str(v).strip().lower()
+        if key not in DATASETS:
+            raise ValueError(f"unknown chart data {v!r}; use one of {', '.join(DATASETS)}")
+        return key
 _ID_RE = re.compile(r"^[A-Za-z0-9_.:\-]{1,64}$")
 
 
@@ -71,6 +96,17 @@ class ReportSpec(BaseModel):
     sla_target: float = Field(default=99.0, ge=50, le=100)
     include_narrative: bool = True
     focus: str | None = Field(default=None, max_length=500)
+    charts: list[ChartRequest] = Field(default_factory=list, max_length=12)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _legacy_chart_type(cls, data: object) -> object:
+        # Specs saved on 2026-12-18 carry chart_type ("pie" = a pie of flavour releases) instead of charts.
+        if isinstance(data, dict) and "chart_type" in data:
+            data = dict(data)
+            if data.pop("chart_type") == "pie" and not data.get("charts"):
+                data["charts"] = [{"type": "pie", "data": "flavours"}]
+        return data
 
     @field_validator("site_ids", "device_ids")
     @classmethod
@@ -179,13 +215,20 @@ def _period_from_text(text: str, today: date, report_type: ReportType) -> tuple[
     return today - timedelta(days=n), today - timedelta(days=1)
 
 
+def charts_from_text(text: str, report_type: ReportType) -> list[ChartRequest]:
+    family = family_for(report_type.value)
+    return [ChartRequest.model_validate(c) for c in parse_chart_requests(text, family)]
+
+
 def reconcile_report_type(text: str, spec: ReportSpec) -> ReportSpec:
     """Correct an LLM-extracted report type that contradicts the request.
 
     A request about flavours / sessions / the flavour station with no operations wording (incidents, SLA,
     availability ...) is a ScentXP session report, whatever type the model chose; otherwise it would run the
     incident pipeline over CMS devices and produce an empty operations report.
+    Charts named in the request are kept even when the model left them out.
     """
+    spec = _with_text_charts(text, spec)
     if spec.report_type == ReportType.SCENTXP_SESSIONS:
         return spec
     t = text.lower()
@@ -196,8 +239,17 @@ def reconcile_report_type(text: str, spec: ReportSpec) -> ReportSpec:
         found = {m.upper() for m in re.findall(r"(?<![A-Za-z0-9])(?:pod\s*)?([1-3][ab])(?![A-Za-z0-9])", text, re.IGNORECASE)}
         pods = [p for p in PODS if p in found]
     # Session reports are not scoped by CMS site or device.
-    return spec.model_copy(update={"report_type": ReportType.SCENTXP_SESSIONS, "site_ids": [], "device_ids": [],
+    spec = spec.model_copy(update={"report_type": ReportType.SCENTXP_SESSIONS, "site_ids": [], "device_ids": [],
                                    "pods": spec.pods or pods})
+    return _with_text_charts(text, spec)
+
+
+def _with_text_charts(text: str, spec: ReportSpec) -> ReportSpec:
+    """Use the charts parsed from the text when the model returned none."""
+    if spec.charts:
+        return spec
+    parsed = charts_from_text(text, spec.report_type)
+    return spec.model_copy(update={"charts": parsed}) if parsed else spec
 
 
 def heuristic_report_spec(text: str, *, context_site: str | None = None, context_device: str | None = None) -> ReportSpec:
@@ -237,4 +289,5 @@ def heuristic_report_spec(text: str, *, context_site: str | None = None, context
         pods=pods,
         formats=formats or ["pdf", "xlsx"],  # type: ignore[arg-type]
         sla_target=min(max(sla_target, 50.0), 100.0),
+        charts=charts_from_text(text, report_type),
     )

@@ -117,6 +117,20 @@ def strip_button_promises(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", cleaned) if cleaned != text else text
 
 
+def _charts_line(spec: Any) -> str:
+    """The requested charts as they will be drawn (after fitting them to suitable data)."""
+    from app.reporting.chart_catalog import CHART_TYPES, DATASETS, family_for, fit
+
+    if not spec.charts:
+        return ""
+    family = family_for(spec.report_type.value)
+    items = []
+    for c in spec.charts:
+        f = fit(c.type, c.data, family)
+        items.append(f"{CHART_TYPES[f.type].lower()} of {(c.title or DATASETS[f.dataset].title).lower()}")
+    return "- **Charts:** " + "; ".join(items) + " (first in the report)\n"
+
+
 class Orchestrator:
     def __init__(self, llm: LLMClient, registry: ToolRegistry, ctx: ToolContext) -> None:
         self.llm = llm
@@ -303,6 +317,7 @@ class Orchestrator:
 
     async def report_workflow(self, state: AgentState) -> AgentState:
         from app.agents.tools import GenerateReportArgs
+        from app.reporting.chart_catalog import prompt_catalog
         from app.reporting.spec import (
             REPORT_TITLES,
             ReportSpec,
@@ -319,7 +334,8 @@ class Orchestrator:
         if not self._is_mock and self._check_budget():
             today = datetime.now(UTC).date().isoformat()
             prompt = REPORT_SPEC_PROMPT.format(today=today, types=", ".join(t.value for t in ReportType),
-                                               sla=self.settings.report_default_sla_target)
+                                               sla=self.settings.report_default_sla_target,
+                                               charts=prompt_catalog())
             try:
                 spec = await structured(self.llm, [LLMMessage("system", prompt), LLMMessage("user", state["text"])],
                                         ReportSpec, purpose="report_spec", hints=self._hints(state))
@@ -340,7 +356,8 @@ class Orchestrator:
         await self._status("report_queue", "Queuing report generation")
         call = ToolCall.new("generate_report", GenerateReportArgs(
             report_type=spec.report_type.value, start=spec.period_start, end=spec.period_end,
-            site_ids=spec.site_ids, pods=spec.pods, formats=list(spec.formats), title=spec.title).model_dump(mode="json"))
+            site_ids=spec.site_ids, pods=spec.pods, formats=list(spec.formats), title=spec.title,
+            charts=[c.model_dump(exclude_none=True) for c in spec.charts]).model_dump(mode="json"))
         executor = ToolExecutor(self.registry, self.ctx, CAPABILITY_TOOLS["reporting"])
         await self.ctx.emit("tool_start", {"tool": call.name, "id": call.id, "arguments": call.arguments})
         outcome = await executor.execute(call)
@@ -355,7 +372,8 @@ class Orchestrator:
         if spec.report_type == ReportType.SCENTXP_SESSIONS:
             scope_line = (f"- **Location:** {self.settings.scentxp_location}\n"
                           f"- **Pods:** {', '.join(spec.pods) if spec.pods else 'all Pods'}\n")
-            target_line = f"- **Times:** {self.settings.scentxp_timezone}\n\n"
+            target_line = f"- **Times:** {self.settings.scentxp_timezone}\n"
+            target_line += "\n"
         else:
             scope_line = f"- **Scope:** {', '.join(spec.site_ids) if spec.site_ids else 'all permitted sites'}\n"
             target_line = f"- **SLA target:** {spec.sla_target}%\n\n"
@@ -364,8 +382,9 @@ class Orchestrator:
             f"- **Period:** {spec.period_start} to {spec.period_end}\n"
             + scope_line
             + f"- **Formats:** {', '.join(f.upper() for f in spec.formats)}\n"
-            + target_line
-            + "All metrics are calculated by the analytics engine from CMS data (not by the AI). "
+            + target_line.rstrip("\n") + "\n"
+            + _charts_line(spec)
+            + "\nAll metrics are calculated by the analytics engine from CMS data (not by the AI). "
             "The download links will appear here when the report is ready."
         )
         await self.ctx.emit("attachment", {"kind": "report", "report_id": info["report_id"], "title": info["title"],

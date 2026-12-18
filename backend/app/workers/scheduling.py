@@ -38,6 +38,7 @@ def spec_from_template(template: dict[str, Any], *, now: datetime | None = None)
         site_ids=template.get("site_ids", []),
         formats=template.get("formats", ["pdf", "xlsx"]),
         sla_target=float(template.get("sla_target", get_settings().report_default_sla_target)),
+        charts=template.get("charts", []),
     )
 
 

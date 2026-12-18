@@ -167,6 +167,56 @@ def test_load_button_for_several_pods_covers_only_matching_pods(knx_enabled: Non
     assert '"Load tobacco on' not in menthol and "not available on that Pod" in menthol
 
 
+# The model's real answer to "load aromatic on po 2A": it refuses, then mentions the other load.
+REFUSAL = ('Pod 2A is a menthol Pod, not an aromatic Pod. Loading aromatic is not available on Pod 2A.\n\n'
+           'If you want to load menthol on Pod 2A, you can use the "Load menthol" button. Loading tobacco (regular) '
+           'is only for Pods 1A and 1B.')
+
+
+@pytest.mark.parametrize(("request_text", "pods", "functions"), [
+    ("load aromatic on po 2A", ["2A"], []),          # not available there: no button for another load
+    ("switch 2A from menthol to aromatic", ["2A"], []),
+    ("load aromatic on the menthol pod 2A", ["2A"], []),
+    ("load regular on 2A", ["2A"], []),
+    ("load menthol on 2A", ["2A"], ["load_menthol"]),
+    ("load menthol and aromatic on 2A and 3A", ["2A", "3A"], ["load_aromatic", "load_menthol"]),
+    ("pod 2A loaded aromatic by mistake", ["2A"], ["load_menthol"]),  # a symptom, not a request
+    ("yes", ["2A"], ["load_menthol"]),
+])
+def test_only_the_requested_load_is_offered(knx_enabled: None, request_text: str, pods: list[str],
+                                            functions: list[str]) -> None:
+    out = pod_actions.suggest_actions(answer=REFUSAL, sources=[KNX_SOURCE], pods=pods,
+                                      principal=_principal(P.POD_CONTROL), request=request_text)
+    assert [a["meta"]["function"] for a in out] == functions
+
+
+def test_requested_load_survives_the_which_pod_question(knx_enabled: None) -> None:
+    kwargs = {"answer": REFUSAL, "sources": [KNX_SOURCE], "pods": "2A", "principal": _principal(P.POD_CONTROL)}
+    assert pod_actions.suggest_actions(**kwargs, request="on pod 2A", earlier=["load aromatic"]) == []
+    # A message of its own is not completed from an older request.
+    out = pod_actions.suggest_actions(**kwargs, request="ok, load menthol on 2A", earlier=["load aromatic on 2A"])
+    assert [a["meta"]["function"] for a in out] == ["load_menthol"]
+
+
+@pytest.mark.parametrize(("text", "loads"), [
+    ("load aromatic pod 2A", {"load_aromatic"}),
+    ("load aromatic instead of menthol", {"load_aromatic"}),
+    ("don't load menthol, load aromatic", {"load_aromatic"}),
+    ("load pod 1A with regular", {"load_tobacco"}),
+    ("reload 2A, the aromatic scent is weak", set()),
+    ("restart 2A", set()),
+])
+def test_requested_loads(text: str, loads: set[str]) -> None:
+    assert pod_actions.requested_loads(text) == loads
+
+
+def test_action_note_does_not_offer_another_load(knx_enabled: None) -> None:
+    note = pod_actions.action_note(sources=[KNX_SOURCE], pods="2A", principal=_principal(P.POD_CONTROL),
+                                   open_names=["Load menthol on Pod 2A"], request="load aromatic on po 2A")
+    assert "The user asked for Load aromatic, which does not exist on Pod 2A" in note
+    assert '"Load menthol on Pod 2A"' not in note and '"Restart PC on Pod 2A"' in note
+
+
 async def test_execute_rejects_a_load_function_on_another_pod_type(monkeypatch: pytest.MonkeyPatch,
                                                                     knx_enabled: None) -> None:
     from app.core.errors import NotFoundError

@@ -15,7 +15,8 @@ Safety model:
 * Suggestions are deterministic (no LLM decision): a button is offered only when KNX is enabled, the
   user holds ``pod:control``, the conversation names one or more Pods (or "all Pods"), the answer
   mentions the step, and a cited knowledge source documents the matching KNX function. Several Pods
-  share one button (one attachment) with a tick box per Pod.
+  share one button (one attachment) with a tick box per Pod. When the user asked for a specific load
+  ("load aromatic"), no other load_* button is offered, even if the answer mentions one.
 * Execution happens only through ``POST /pod-actions/{id}/execute`` with ``confirm: true`` after the
   user clicked and confirmed the button (volume buttons, ``meta.confirm`` false: the click itself confirms
   one step, with no confirmation step). The function and the Pods come from the stored attachment;
@@ -156,35 +157,71 @@ def pods_label(pods: list[str]) -> str:
     return "all 6 Pods" if list(pods) == list(PODS) else "Pods " + ", ".join(pods)
 
 
+# Which load the user asked for: the flavours named after a request verb, up to the end of the sentence.
+# Past forms ("loaded", "changed") describe a symptom, not a request, so they are not matched.
+_FLAVOUR = r"(?:aromatic|tobacco|regular|menthol)"
+_LOAD_REQUEST_RE = re.compile(r"(?<!n't )(?<!not )\b(?:load|switch|change|set|put|want|need)(?:ing)?\b([^.;!?\n]*)",
+                              re.IGNORECASE)
+# Flavours that are not the requested one: "instead of menthol", "from menthol", "the menthol Pod".
+_OTHER_FLAVOUR_RE = re.compile(rf"\b(?:instead of|rather than|not|from)\s+(?:the\s+)?{_FLAVOUR}\b"
+                               rf"|\b(?:the|this|that|our)\s+{_FLAVOUR}\s+pods?\b", re.IGNORECASE)
+# What may surround the Pod names in a bare answer to "which Pod?" ("on pod 2A please").
+_POD_REPLY_FILLER_RE = re.compile(r"\b(?:on|for|and|the|it'?s|is|please|just|only|pods?|table)\b|[\W_]+", re.IGNORECASE)
+
+
+def _is_pod_reply(text: str) -> bool:
+    """True when the message only names Pods, so the request itself is in an earlier message."""
+    rest = _POD_RE.sub(" ", _ALL_PODS_RE.sub(" ", text or ""))
+    return rest != (text or "") and not _POD_REPLY_FILLER_RE.sub("", rest)
+
+
+def requested_loads(request: str, earlier: list[str] | None = None) -> set[str]:
+    """The load_* functions the user asked for (empty: no specific load was requested).
+
+    ``earlier`` (the user's previous messages, newest first) is used only when ``request`` is just the
+    answer to "which Pod?".
+    """
+    texts = [request or "", *(earlier or [])]
+    text = next((t for t in texts if not _is_pod_reply(t)), "")
+    clauses = " ; ".join(m.group(1) for m in _LOAD_REQUEST_RE.finditer(text))
+    found = (re.findall(rf"\b{_FLAVOUR}\b", _OTHER_FLAVOUR_RE.sub(" ", clauses), re.IGNORECASE)
+             or re.findall(rf"\b{_FLAVOUR}\b", clauses, re.IGNORECASE))
+    return {"load_tobacco" if f.lower() == "regular" else f"load_{f.lower()}" for f in found}
+
+
 def enabled_for(principal: Principal) -> bool:
     return bool(get_settings().knx_mcp_enabled) and principal.has(P.POD_CONTROL)
 
 
 def offerable(*, sources: list[dict[str, Any]], pods: list[str] | str | None, principal: Principal,
-              request: str = "") -> list[str]:
+              request: str = "", earlier: list[str] | None = None) -> list[str]:
     """KNX functions that may be offered as buttons for this answer, before the answer is written.
 
     ``request`` is the user's current message: functions with a ``request_re`` (shutdown) are offered
-    only when the user asked for them.
+    only when the user asked for them. When the user asked for a specific load, the other load_*
+    functions are left out: a request for aromatic on a menthol Pod gets no button, not Load menthol.
     """
     pods = _norm(pods)
     if not enabled_for(principal) or not pods:
         return []
     documented = " ".join(str(s.get("content") or "") for s in sources)
+    loads = requested_loads(request, earlier)
     return [f for f, spec in ACTIONS.items()
             if re.search(rf"\b{f}\b", documented) and pods_for(f, pods)
+            and (not loads or not f.startswith("load_") or f in loads)
             and (not spec.get("request_re") or re.search(spec["request_re"], request or "", re.IGNORECASE))]
 
 
 def suggest_actions(*, answer: str, sources: list[dict[str, Any]], pods: list[str] | str | None,
-                    principal: Principal, request: str = "") -> list[dict[str, Any]]:
+                    principal: Principal, request: str = "",
+                    earlier: list[str] | None = None) -> list[dict[str, Any]]:
     """One button per function; several Pods share it (``meta.pods``, a tick box per Pod in the UI).
 
     A button covers only the named Pods the function exists on (load_* by Pod type).
     """
     pods = _norm(pods)
     out = []
-    for function in offerable(sources=sources, pods=pods, principal=principal, request=request):
+    for function in offerable(sources=sources, pods=pods, principal=principal, request=request, earlier=earlier):
         spec = ACTIONS[function]
         fpods = pods_for(function, pods)
         if re.search(spec["answer_re"], answer or "", re.IGNORECASE):
@@ -227,7 +264,7 @@ async def open_actions(db: AsyncSession, conversation_id: uuid.UUID, pods: list[
 
 
 def action_note(*, sources: list[dict[str, Any]], pods: list[str] | str | None, principal: Principal,
-                open_names: list[str], request: str = "") -> str:
+                open_names: list[str], request: str = "", earlier: list[str] | None = None) -> str:
     """Trusted application note for the system prompt: which action buttons exist for this answer.
 
     It keeps the model's wording true: buttons are added by the application after the answer, so the
@@ -249,8 +286,19 @@ def action_note(*, sources: list[dict[str, Any]], pods: list[str] | str | None, 
              _pod_types_line()]
     pods = _norm(pods)
     where = pods_label(pods) if pods else ""
-    functions = offerable(sources=sources, pods=pods, principal=principal, request=request)
+    functions = offerable(sources=sources, pods=pods, principal=principal, request=request, earlier=earlier)
     f_where = {f: pods_label(pods_for(f, pods)) for f in functions}
+    loads = requested_loads(request, earlier)
+    if loads:
+        other_loads = tuple(f"{spec['label']} on " for f, spec in ACTIONS.items()
+                            if f.startswith("load_") and f not in loads)
+        open_names = [n for n in open_names if not n.startswith(other_loads)]
+    unavailable = [f for f in ACTIONS if f in loads and pods and not pods_for(f, pods)]
+    if unavailable:
+        wanted = " / ".join(ACTIONS[f]["label"] for f in unavailable)
+        lines.append(f"- The user asked for {wanted}, which does not exist on {where}. Say so and name the Pods that "
+                     "have it. Do not suggest, offer or ask about loading another type instead, and do not mention "
+                     "a button for it.")
     # A new button for the same step supersedes the older one; only mention older ones for other steps.
     new_names = {f"{ACTIONS[f]['label']} on {f_where[f]}" for f in functions}
     labels_here = [where] + [f"Pod {p}" for p in pods] if pods else []

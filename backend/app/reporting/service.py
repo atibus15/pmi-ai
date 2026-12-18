@@ -344,6 +344,7 @@ async def _run_operations_report(db: AsyncSession, report: Report, run: ReportRu
         "summary": summary, "narrative_source": narrative_source, "analysis": analysis, "findings": found,
         "resolutions": resolutions, "recommendations": _recommendations(analysis, resolutions, spec),
         "data_quality": data.quality_notes, "sla_target": spec.sla_target, "snapshot_hash": digest,
+        "charts": [c.model_dump() for c in spec.charts],
         "record_counts": ", ".join(f"{k}: {v}" for k, v in counts.items()),
         "references": [f"{r['issue_key']} ({r['filename']} v{r['version']})" for r in resolutions],
     }
@@ -393,6 +394,7 @@ async def _run_session_report(db: AsyncSession, report: Report, run: ReportRun, 
         "summary": summary, "narrative_source": narrative_source, "analysis": analysis, "findings": found,
         "recommendations": session_recommendations(analysis), "data_quality": notes, "snapshot_hash": digest,
         "record_counts": ", ".join(f"{k}: {v}" for k, v in counts.items()),
+        "charts": [c.model_dump() for c in spec.charts],
     }
     await _render_and_store(db, report, run, spec, storage, doc,
                             {"pdf": render_session_pdf, "xlsx": render_session_xlsx, "html": render_session_html})

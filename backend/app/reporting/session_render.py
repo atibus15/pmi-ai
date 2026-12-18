@@ -21,6 +21,7 @@ import plotly.graph_objects as go
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font
 
+from app.reporting import chart_kit as ck
 from app.reporting import xlsx_style as xs
 from app.reporting.charts import NAVY, TEAL, _layout, plotly_js, svg_bar_chart
 from app.reporting.renderers import TEAL_FILL, _deny_fetch, _env, _fmt
@@ -53,13 +54,14 @@ def kpi_cards(a: dict[str, Any]) -> list[dict[str, str]]:
     return cards
 
 
-def _plotly(a: dict[str, Any]) -> list[str]:
+def _plotly(a: dict[str, Any], skip: set[str] | frozenset[str] = frozenset()) -> list[str]:
+    """Standard charts; ``skip``: datasets already drawn as requested charts."""
     out = []
 
     def add(fig: go.Figure, title: str) -> None:
         out.append(_layout(fig, title).to_html(full_html=False, include_plotlyjs=False))
 
-    if a["daily"]:
+    if a["daily"] and "daily_sessions" not in skip:
         fig = go.Figure()
         fig.add_trace(go.Bar(x=[d["date"] for d in a["daily"]], y=[d["sessions"] for d in a["daily"]], name="Sessions",
                              marker_color=NAVY))
@@ -67,53 +69,61 @@ def _plotly(a: dict[str, Any]) -> list[str]:
                              name="Fired sessions", marker_color=TEAL))
         add(fig, "Sessions per day")
     pods = [p for p in a["pods"] if p["sessions"]]
-    if pods:
+    if pods and "pod_fire_rate" not in skip:
         add(go.Figure(go.Bar(x=[f"Pod {p['pod']}" for p in pods], y=[p["fire_rate_pct"] for p in pods], marker_color=TEAL)),
             "Fire rate by Pod (%)")
+    if pods and "pod_sessions" not in skip:
         add(go.Figure(go.Bar(x=[f"Pod {p['pod']}" for p in pods], y=[p["sessions"] for p in pods], marker_color=NAVY)),
             "Sessions by Pod")
-    if a["funnel"]:
+    if a["funnel"] and "journey_funnel" not in skip:
         add(go.Figure(go.Funnel(y=[f["stage"] for f in a["funnel"]], x=[f["sessions"] for f in a["funnel"]],
                                 marker={"color": TEAL})), "Customer journey funnel")
-    if a["hourly"]:
+    if a["hourly"] and "hourly_sessions" not in skip:
         add(go.Figure(go.Bar(x=[h["hour"] for h in a["hourly"]], y=[h["sessions"] for h in a["hourly"]], marker_color=NAVY)),
             f"Sessions by hour ({a['timezone']})")
-    if a["flavors"]:
+    if a["flavors"] and "flavours" not in skip:
         top = a["flavors"][:12]
         add(go.Figure(go.Bar(x=[f["scent_releases"] for f in top][::-1], y=[f["flavor"] for f in top][::-1],
                              orientation="h", marker_color=TEAL)), "Most released flavours")
     return out
 
 
-def _svg(a: dict[str, Any]) -> list[str]:
+def _svg(a: dict[str, Any], skip: set[str] | frozenset[str] = frozenset()) -> list[str]:
     out = []
-    if a["daily"]:
+    if a["daily"] and "daily_sessions" not in skip:
         out.append(svg_bar_chart([d["date"][5:] for d in a["daily"]], [d["sessions"] for d in a["daily"]],
                                  "Sessions per day", color=NAVY))
     pods = [p for p in a["pods"] if p["sessions"]]
-    if pods:
+    if pods and "pod_fire_rate" not in skip:
         out.append(svg_bar_chart([f"Pod {p['pod']}" for p in pods], [p["fire_rate_pct"] or 0 for p in pods],
                                  "Fire rate by Pod (%)", y_min=0.0))
-    if a["funnel"]:
+    if a["funnel"] and "journey_funnel" not in skip:
         out.append(svg_bar_chart([f["stage"] for f in a["funnel"]], [f["sessions"] for f in a["funnel"]],
                                  "Customer journey funnel (sessions)"))
-    if a["hourly"]:
+    if a["hourly"] and "hourly_sessions" not in skip:
         out.append(svg_bar_chart([h["hour"] for h in a["hourly"]], [h["sessions"] for h in a["hourly"]],
                                  f"Sessions by hour ({a['timezone']})", color=NAVY))
-    if a["flavors"]:
+    if a["flavors"] and "flavours" not in skip:
         top = a["flavors"][:12]
         out.append(svg_bar_chart([f["flavor"] for f in top], [f["scent_releases"] for f in top], "Most released flavours"))
     return [c for c in out if c]
 
 
+def requested(doc: dict[str, Any]) -> tuple[list[ck.Chart], list[str]]:
+    return ck.resolve_charts(doc.get("charts") or [], "sessions", doc["analysis"])
+
+
 def build_context(doc: dict[str, Any], *, interactive: bool) -> dict[str, Any]:
     a = doc["analysis"]
+    charts, notes = requested(doc)
     return {
         **doc,
         "title_css": re.sub(r"[^A-Za-z0-9 .,:()\-/]", "", f"{doc['title']} - {doc['period']}")[:120],
         "interactive": interactive,
         "plotly_js": plotly_js() if interactive else "",
-        "charts": _plotly(a) if interactive else _svg(a),
+        "requested_charts": [ck.plotly_html(c) if interactive else ck.svg_chart(c) for c in charts],
+        "chart_notes": notes,
+        "charts": _plotly(a, ck.requested_keys(charts)) if interactive else _svg(a, ck.requested_keys(charts)),
         "kpi_cards": kpi_cards(a),
         "a": a,
     }
@@ -163,44 +173,52 @@ def _dashboard(wb: Workbook, doc: dict[str, Any], sheets: dict[str, tuple[Any, i
     xs.section_title(ws, f"B{first}", "Charts")
     first += 1
 
+    wanted, notes = requested(doc)
+    if wanted or notes:
+        xs.section_title(ws, f"B{first - 1}", "Requested charts")
+        first = ck.add_excel_charts(wb, ws, first, wanted, notes)
+        xs.section_title(ws, f"B{first}", "Charts")
+        first += 1
+    skip = ck.requested_keys(wanted)
     charts: list[Any] = []
     daily_ws, daily_n = sheets["Daily"]
-    if daily_n:
+    if daily_n and "daily_sessions" not in skip:
         charts.append(xs.combo_chart(daily_ws, title="Sessions per day and fire rate", cat_col=1,
                                      bars=[(3, xs.NAVY), (4, xs.TEAL)], line=(5, xs.AMBER), first_row=2,
                                      last_row=daily_n + 1, bar_title="Sessions", line_title="Fire rate %"))
     pod_ws, pod_n = sheets["By Pod"]
-    if pod_n:
+    if pod_n and "pod_fire_rate" not in skip:
         charts.append(xs.bar_chart(pod_ws, title="Fire rate by Pod (%)", cat_col=1, series=[(4, xs.TEAL)], first_row=2,
                                    last_row=pod_n + 1, labels=True, number_format=xs.FMT_PCT, y_title="%"))
+    if pod_n and "pod_sessions" not in skip:
         charts.append(xs.bar_chart(pod_ws, title="Sessions and fired sessions by Pod", cat_col=1,
                                    series=[(2, xs.NAVY), (3, xs.TEAL)], first_row=2, last_row=pod_n + 1, labels=True,
                                    number_format=xs.FMT_INT))
     funnel_ws, funnel_n = sheets["Journey funnel"]
-    if funnel_n:
+    if funnel_n and "journey_funnel" not in skip:
         charts.append(xs.bar_chart(funnel_ws, title="Customer journey (sessions reaching each step)", cat_col=1,
                                    series=[(2, xs.TEAL)], first_row=2, last_row=funnel_n + 1, horizontal=True,
                                    labels=True, number_format=xs.FMT_INT, top_down=True, gap=30))
     hour_ws, hour_n = sheets["By hour"]
-    if hour_n:
+    if hour_n and "hourly_sessions" not in skip:
         charts.append(xs.bar_chart(hour_ws, title=f"Sessions by hour ({a['timezone']})", cat_col=1,
                                    series=[(2, xs.NAVY), (3, xs.TEAL)], first_row=2, last_row=hour_n + 1, gap=30))
     flav_ws, flav_n = sheets["Flavours"]
-    if flav_n:
+    if flav_n and "flavours" not in skip:
         charts.append(xs.bar_chart(flav_ws, title="Top 10 released flavours", cat_col=1, series=[(2, xs.TEAL)],
                                    first_row=2, last_row=min(flav_n, 10) + 1, horizontal=True, labels=True,
                                    number_format=xs.FMT_INT, top_down=True, gap=40))
     cat_ws, cat_n = sheets["Categories"]
-    if cat_n:
+    if cat_n and "categories" not in skip:
         charts.append(xs.doughnut_chart(cat_ws, title="Categories chosen", cat_col=1, val_col=2, first_row=2,
                                         last_row=min(cat_n, 8) + 1))
     lang_ws, lang_n = sheets["Languages"]
-    if lang_n:
+    if lang_n and "languages" not in skip:
         charts.append(xs.doughnut_chart(lang_ws, title="Session language", cat_col=1, val_col=2, first_row=2,
                                         last_row=lang_n + 1))
     for i, chart in enumerate(charts):
         ws.add_chart(chart, xs.chart_anchor(i, first))
-    if not charts:
+    if not charts and not wanted:
         ws[f"B{first}"] = "No sessions in the period: no charts to show."
 
 

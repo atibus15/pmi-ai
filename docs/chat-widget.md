@@ -4,6 +4,21 @@ A framework-independent Web Component with Shadow DOM (isolated styles), compile
 bundle: `chat-widget/dist/pmij-chat-widget.min.js` (~11 KB gzipped-equivalent, no runtime
 dependencies). Served by the stack at `/widget/pmij-chat-widget.min.js`.
 
+## Getting the bundle
+
+`pmij-chat-widget.min.js` is not committed: `/widget/pmij-chat-widget.min.js` is a URL of the running stack,
+and `chat-widget/dist/` exists only after a build. Get the file one of two ways:
+
+* **Download it from a running stack** (the version that stack serves):
+  ```bash
+  curl -fo pmij-chat-widget.min.js http://localhost:8080/widget/pmij-chat-widget.min.js   # local stack
+  curl -fo pmij-chat-widget.min.js https://<ai-host>/widget/pmij-chat-widget.min.js       # production
+  ```
+* **Build it from source** (Node 22):
+  ```bash
+  cd chat-widget && npm ci && npm run build   # writes dist/pmij-chat-widget.min.js
+  ```
+
 ```html
 <script src="/assets/pmij-chat-widget.min.js" defer></script>
 

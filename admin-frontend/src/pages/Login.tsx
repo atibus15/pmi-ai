@@ -3,7 +3,7 @@
 //   Purpose   : Local admin sign-in form.
 //   Data flow : DF-1
 //   Input     : email/password
-//   Output    : access token in sessionStorage
+//   Output    : access token in localStorage
 //   Used by   : App.tsx
 //   See docs/data-flow.md for the diagrams of each flow.
 // --------------------------------------------------------------------------------------------

@@ -59,6 +59,15 @@ dev = [
 
 [tool.uv]
 package = false
+# Multi-platform lockfile: covers Linux x86_64 (CI/prod), arm64 (Apple Silicon / Graviton),
+# Windows amd64, and macOS (both arches) so a single uv.lock works everywhere.
+environments = [
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'linux' and platform_machine == 'aarch64'",
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "sys_platform == 'darwin' and platform_machine == 'x86_64'",
+]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
@@ -66,6 +75,9 @@ url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
 [tool.uv.sources]
+# pytorch-cpu index carries CPU-only wheels for x86_64 and arm64 (Linux) and Windows.
+# Always use it — the PyPI default for torch bundles CUDA/nvidia GPU deps (~500 MB of waste
+# on machines with no NVIDIA GPU, including Apple Silicon and most CI runners).
 torch = [{ index = "pytorch-cpu" }]
 
 [tool.ruff]

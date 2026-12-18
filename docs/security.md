@@ -5,8 +5,14 @@
 * **Rails users**: short-lived (60 s, max 5 min) HS256 assertions signed by Rails; issuer, audience,
   expiry and `jti` required. Roles and site access are re-synchronised on every request (Rails is
   the source of truth). Tested: forged signature, wrong issuer/audience, expired and over-long tokens are rejected.
-* **Local users** (admin dashboard): Argon2 password hashing, password strength rules, 1-hour access
-  tokens, login rate limits (API + NGINX), audited failures, no user enumeration by timing.
+* **Local users** (admin dashboard): Argon2 password hashing, password strength rules, login rate
+  limits (API + NGINX), audited failures, no user enumeration by timing.
+  * **Session length:** 2 days from the last user activity (`access_token_ttl_seconds` in `core/config.py`). The dashboard renews the
+    access token through `POST /auth/refresh` on clicks, keys and scrolling (at most once a minute); background
+    polling does not renew it. Only local users can renew: a Rails assertion is refused.
+  * **Storage:** the token is in `localStorage`, so it survives closing the browser. Sign out on shared computers.
+  * **Revocation:** deactivating the user ends the session at the next request. Tokens are stateless: signing out
+    removes the token from the browser only, and a password change does not end existing sessions.
 * **RBAC**: roles `admin`, `operator`, `support`, `viewer`; 15 permissions (see Admin → Users & roles).
 * **Site-level authorization** in three layers: request context validation (403), tool executor,
   and inside every MCP tool (scoping + post-filtering; inaccessible objects return `not_found`).

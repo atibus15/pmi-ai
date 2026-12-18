@@ -152,6 +152,12 @@ def doughnut_chart(data_ws: Any, *, title: str, cat_col: int, val_col: int, firs
     return chart
 
 
+# Distinct slice colours for pies with many slices (same order as charts.PIE_COLORS).
+PIE_PALETTE = [TEAL, NAVY, AMBER, RED, INDIGO, "14B8A6", "A855F7", "0EA5E9", "84CC16", "EC4899", "F97316", SLATE,
+               "22C55E", "EAB308", "8B5CF6", "06B6D4", "BE123C", "4D7C0F", "1D4ED8", "C2410C", "0F172A", "DB2777",
+               "65A30D", "7C3AED"]
+
+
 # ---------------------------------------------------------------------------------- sheets & tables
 _HEADER_FILL = PatternFill("solid", fgColor=NAVY)
 _TITLE_FILL = PatternFill("solid", fgColor=NAVY)

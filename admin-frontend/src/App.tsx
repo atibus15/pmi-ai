@@ -9,7 +9,7 @@
 // --------------------------------------------------------------------------------------------
 import { createContext, useContext, useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { api, ApiError, auth } from "./api";
+import { api, ApiError, auth, watchSession } from "./api";
 import Assistant from "./pages/Assistant";
 import Conversations from "./pages/Conversations";
 import { AuditLogs, FeedbackPage, SettingsPage } from "./pages/Governance";
@@ -87,6 +87,8 @@ export default function App() {
     window.addEventListener("pmij:logout", onLogout);
     return () => window.removeEventListener("pmij:logout", onLogout);
   }, []);
+
+  useEffect(() => watchSession(), []);
 
   if (checking) return <div className="p-10 text-slate-500">Loading…</div>;
   if (sessionError && auth.token) {

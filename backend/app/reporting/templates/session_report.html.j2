@@ -70,6 +70,12 @@
 <ul class="findings">{% for f in findings %}<li>{{ f }}</li>{% endfor %}</ul>
 </section>
 
+{% if requested_charts or chart_notes %}<section>
+<h2>Requested charts</h2>
+{% for c in requested_charts %}<div class="chart">{{ c | safe }}</div>{% endfor %}
+{% for n in chart_notes %}<p class="muted">{{ n }}</p>{% endfor %}
+</section>
+{% endif %}
 <section>
 <h2>Charts</h2>
 {% if interactive %}<div class="grid">{% for c in charts %}<div class="chart">{{ c | safe }}</div>{% endfor %}</div>

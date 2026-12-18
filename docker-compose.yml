@@ -117,10 +117,16 @@ services:
   # production (set S3_ENDPOINT_URL / credentials and remove these two services).
   minio:
     image: ${MINIO_IMAGE:-bitnamilegacy/minio:2025.4.22}
+    # Bypass Bitnami's entrypoint script: on Mac M3 (and some Linux arm64 setups) the Bitnami
+    # wrapper starts MinIO with `--address :9000` which only binds the API to 127.0.0.1 (IPv4
+    # loopback). Docker's bridge network is IPv4-only, so other containers can't reach it.
+    # Running MinIO directly with `0.0.0.0:9000` forces binding on all IPv4 interfaces.
+    entrypoint: ["/opt/bitnami/minio/bin/minio"]
+    command: ["server", "--certs-dir", "/certs", "--address", "0.0.0.0:9000",
+              "--console-address", "0.0.0.0:9001", "/bitnami/minio/data"]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-      MINIO_CONSOLE_PORT_NUMBER: "9001"
       MINIO_BROWSER: "on"
     volumes:
       - miniodata:/bitnami/minio/data

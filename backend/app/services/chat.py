@@ -201,7 +201,8 @@ class ChatService:
         open_names = await pod_actions.open_actions(self.db, conversation_id, pods) if pod_actions.enabled_for(self.principal) else []
         principal = self.principal
         tool_ctx.answer_note = lambda sources: pod_actions.action_note(
-            sources=sources, pods=pods, principal=principal, open_names=open_names, request=text)
+            sources=sources, pods=pods, principal=principal, open_names=open_names, request=text,
+            earlier=user_texts[1:])
         orchestrator = Orchestrator(llm, ToolRegistry(self.mcp), tool_ctx)
         result: AgentResult | None = None
         status, error = "complete", None
@@ -264,7 +265,8 @@ class ChatService:
         if status == "complete":
             # Offer confirmed Pod action buttons (deterministic; the LLM cannot trigger them).
             for action in pod_actions.suggest_actions(answer=content, sources=tool_ctx.sources,
-                                                      pods=pods, principal=self.principal, request=text):
+                                                      pods=pods, principal=self.principal, request=text,
+                                                      earlier=user_texts[1:]):
                 self.db.add(MessageAttachment(message_id=assistant.id, kind=pod_actions.KIND, name=action["name"],
                                               meta=action["meta"]))
         conversation.updated_at = datetime.now(UTC)

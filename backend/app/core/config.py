@@ -50,7 +50,8 @@ class Settings(BaseSettings):
     jwt_secret: str = "dev-change-me-jwt-secret-please-rotate-000000"
     jwt_issuer: str = "pmij-ai"
     jwt_audience: str = "pmij-ai"
-    access_token_ttl_seconds: int = 3600
+    # Dashboard session: 2 days from the last user activity (the dashboard renews it, POST /auth/refresh).
+    access_token_ttl_seconds: int = 2 * 24 * 3600
     # Rails user assertions
     rails_assertion_secret: str = "dev-change-me-rails-assertion-secret-0000000"
     rails_assertion_issuer: str = "pmij-rails-cms"

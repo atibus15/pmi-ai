@@ -8,7 +8,9 @@
 //   Used by   : all pages
 //   See docs/data-flow.md for the diagrams of each flow.
 // --------------------------------------------------------------------------------------------
-/** Thin API client. The admin dashboard authenticates with a short-lived bearer token (local login). */
+/** Thin API client. The admin dashboard authenticates with a bearer token (local login) that lasts 2 days
+ *  from the last user activity. It is kept in localStorage, so the session survives closing the browser and
+ *  is shared by all tabs. */
 
 const TOKEN_KEY = "pmij-admin-token";
 
@@ -20,11 +22,11 @@ export class ApiError extends Error {
 
 export const auth = {
   get token(): string | null {
-    return sessionStorage.getItem(TOKEN_KEY);
+    return localStorage.getItem(TOKEN_KEY);
   },
   set(token: string | null) {
-    if (token) sessionStorage.setItem(TOKEN_KEY, token);
-    else sessionStorage.removeItem(TOKEN_KEY);
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
   },
 };
 
@@ -62,6 +64,52 @@ export async function api<T = any>(path: string, init: RequestInit & { json?: un
   // `{}` and crash list rendering; surface it as an error instead.
   if (!parsed) throw new ApiError(`Unexpected non-JSON response (HTTP ${resp.status})`, resp.status);
   return data as T;
+}
+
+const RENEW_EVERY_MS = 60_000;
+let lastRenewal = 0;
+
+/** Restart the 2-day session period (at most one request per minute). */
+async function renewSession(): Promise<void> {
+  const current = auth.token;
+  if (!current || Date.now() - lastRenewal < RENEW_EVERY_MS) return;
+  lastRenewal = Date.now();
+  try {
+    const r = await api<{ access_token: string }>("/api/v1/auth/refresh", { method: "POST" });
+    // Signed out, or signed in as someone else, while the request was running: keep that result.
+    if (auth.token === current) auth.set(r.access_token);
+  } catch {
+    /* An expired session (401) is handled by api(); anything else is retried on later activity. */
+  }
+}
+
+/** User id in a token, only to notice that another tab signed in or out (the API verifies tokens). */
+function tokenUser(token: string | null): string | null {
+  try {
+    return token ? JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Keep the session alive while the user is active. Background polling does not count as activity.
+ *  Returns the cleanup function. */
+export function watchSession(): () => void {
+  const onActivity = () => void renewSession();
+  const onStorage = (e: StorageEvent) => {
+    // key is null when the whole storage was cleared. A renewal in another tab keeps the same user.
+    if (e.key === null || (e.key === TOKEN_KEY && tokenUser(e.oldValue) !== tokenUser(e.newValue))) {
+      window.location.reload();
+    }
+  };
+  const events = ["pointerdown", "keydown", "wheel"] as const;
+  events.forEach((name) => window.addEventListener(name, onActivity, { passive: true, capture: true }));
+  window.addEventListener("storage", onStorage);
+  onActivity(); // opening the dashboard is activity too
+  return () => {
+    events.forEach((name) => window.removeEventListener(name, onActivity, { capture: true }));
+    window.removeEventListener("storage", onStorage);
+  };
 }
 
 export async function download(url: string, filename: string): Promise<void> {

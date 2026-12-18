@@ -194,6 +194,47 @@ async def test_local_login_and_dev_token(app_client, database) -> None:
     assert (await app_client.post("/api/v1/auth/dev-token", json={"persona": "admin"})).status_code == 404
 
 
+async def test_chart_options_and_scheduled_charts(app_client, tokens) -> None:
+    from app.workers.scheduling import spec_from_template
+
+    opts = (await app_client.get("/api/v1/report-chart-options", headers=auth(tokens["viewer"]))).json()
+    assert len(opts["types"]) == 13 and opts["families"]["scentxp_sessions"] == "sessions"
+    assert {"flavours", "day_hour"} <= {d["key"] for d in opts["datasets"]["sessions"]}
+    body = {"name": "Weekly flavours", "cron": "0 6 * * 1", "report_type": "scentxp_sessions",
+            "charts": [{"type": "donut", "data": "flavours"}, {"type": "heatmap", "data": None}]}
+    created = await app_client.post("/api/v1/report-schedules", json=body, headers=auth(tokens["admin"]))
+    assert created.status_code == 201, created.text
+    template = created.json()["spec_template"]
+    assert [c.type for c in spec_from_template(template).charts] == ["doughnut", "heatmap"]
+    bad = await app_client.post("/api/v1/report-schedules", json={**body, "charts": [{"type": "hologram"}]},
+                                headers=auth(tokens["admin"]))
+    assert bad.status_code == 422
+
+
+async def test_session_renewal(app_client, tokens) -> None:
+    from app.core.config import get_settings
+    from app.security.tokens import create_access_token, decode_access_token
+
+    s = get_settings()
+    old = decode_access_token(tokens["viewer"])
+    short = create_access_token(uuid.UUID(old["sub"]), ttl=60)
+    r = await app_client.post("/api/v1/auth/refresh", headers=auth(short))
+    assert r.status_code == 200 and r.json()["expires_in"] == 2 * 24 * 3600
+    new = decode_access_token(r.json()["access_token"])
+    assert new["sub"] == old["sub"] and abs(new["exp"] - time.time() - 2 * 24 * 3600) < 30
+    # An expired session cannot be renewed.
+    expired = create_access_token(uuid.UUID(old["sub"]), ttl=-10)
+    assert (await app_client.post("/api/v1/auth/refresh", headers=auth(expired))).status_code == 401
+    assert (await app_client.post("/api/v1/auth/refresh")).status_code == 401
+    # A short-lived Rails assertion is valid, but must not become a long-lived session.
+    now = int(time.time())
+    rails = jwt.encode({"iss": s.rails_assertion_issuer, "aud": s.jwt_audience, "sub": "renew-1", "iat": now,
+                        "exp": now + 60, "jti": uuid.uuid4().hex, "email": "renew@rails.test", "name": "R",
+                        "roles": ["viewer"], "site_ids": []}, s.rails_assertion_secret, algorithm="HS256")
+    assert (await app_client.get("/api/v1/auth/me", headers=auth(rails))).status_code == 200
+    assert (await app_client.post("/api/v1/auth/refresh", headers=auth(rails))).status_code == 403
+
+
 async def test_health_endpoints(app_client, database) -> None:
     assert (await app_client.get("/health/live")).json()["status"] == "alive"
     ready = (await app_client.get("/health/ready")).json()

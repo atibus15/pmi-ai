@@ -574,3 +574,50 @@ partially verified · ⬜ not done.
   * `make smoke` fails at step 3: it expects the sample article `KB-1042`, but `knowledge/samples/` is empty
     (only the PMIJ Support Matrix is indexed). The search itself returns 200 with hits. Steps 1, 2, 4 and 5 pass
     when step 3 is skipped. The smoke script needs a query that matches the current knowledge base.
+* 2026-12-17: A load request no longer offers another load button. "Load aromatic on 2A" (a menthol Pod) showed a
+  "Load menthol" button, because the answer mentioned it as an alternative and buttons follow the answer text.
+  * **Backend:** `pod_actions.requested_loads` reads the requested load from the user's message (or from the message
+    before it when the user only answers "which Pod?"). `offerable` then leaves out every other load_* function.
+    The action note tells the model not to suggest another type. Pod types and the KNX service are unchanged.
+  * **Tests:** full backend run: 211 passed, 1 skipped, the same 2 failed and 7 errors as before.
+  * **Not verified:** a live model run, a click in a browser.
+* 2026-12-17: Dashboard sessions last 2 days from the last user activity (was: a fixed 1 hour, lost with the tab).
+  * **Backend:** `access_token_ttl_seconds` is 2 days; new `POST /auth/refresh` for local users only (Rails
+    assertions and demo tokens get 403).
+  * **Dashboard:** `watchSession` in `api.ts` renews on clicks, keys and scrolling, at most once a minute; polling does
+    not count. The token moved to `localStorage`; signing in or out in one tab reloads the others.
+  * **Tests:** full backend run: 212 passed, 1 skipped, the same 2 failed and 7 errors as before; ruff and mypy pass;
+    the admin `tsc` and `vite build` pass.
+  * **Not verified:** the renewal in a real browser. Password changes do not end existing sessions (see security.md).
+* 2026-12-18: Report chart type. "Generate report with a pie chart ... flavor firing rate" produced only bar charts:
+  the spec had no chart option, so "Pie Chart" ended up in the title only.
+  * **Spec:** `ReportSpec.chart_type` (`bar` default, `pie`). "pie", "donut" or "doughnut" in the request sets
+    `pie` (heuristic and `reconcile_report_type`, so it does not depend on the model); the spec prompt and the
+    `generate_report` tool know the field.
+  * **ScentXP session report with `pie`:** the first chart is "Scent releases by flavour (share of all releases)" with
+    every flavour, replacing the top-flavours bar chart. PDF: static SVG pie with a legend (share and count). HTML:
+    Plotly pie. Excel: full-width native pie on the Dashboard. Rates (fire rate per Pod or day) stay bar charts:
+    they are not parts of a whole. The flavour list is no longer cut at 25.
+  * **Tests:** full backend run: 217 passed, 1 skipped, the same 2 failed and 7 errors as before; ruff and mypy pass.
+    A PDF pie rendered with the 24 flavours of the 2026-12-01 to 12-18 report was checked by eye.
+  * **Not verified:** a live model run through the chat, the Excel pie opened in Excel.
+* 2026-12-18: Every common chart type in reports (replaces the pie-only option above). Thirteen types: bar,
+  horizontal bar, stacked bar, line, area, pie, doughnut, funnel, heatmap, radar, scatter, treemap and gauge. Common
+  other names map to them: column and histogram → bar, donut → doughnut, spider and polar → radar, bubble → scatter,
+  sunburst → treemap, dial → gauge.
+  * **Request:** `ReportSpec.charts` = `[{type, data, title}]`. `data` names a dataset computed by the analytics
+    engine (`chart_catalog.DATASETS`: 19 session datasets, 13 operations datasets, including two-way tables for
+    heatmaps). The figures never come from the model. Chat requests are read by the spec prompt and, when the model
+    returns none, by `parse_chart_requests`. The Reports and Schedules forms have a chart picker, served by
+    `GET /report-chart-options`. Specs saved with `chart_type` still load.
+  * **Fitting:** `chart_catalog.fit` matches each chart to suitable data, and the report says what it changed. A pie,
+    doughnut or treemap of a rate shows the matching counts; a heatmap shows a two-way table; a gauge shows an overall
+    figure. Data from the other report kind maps to the nearest dataset. A chart without data is noted, not drawn.
+  * **Rendering (`chart_kit`):** requested charts come first, under "Requested charts", and replace the standard
+    chart of the same data. PDF: SVG for every type. HTML: Plotly. Excel: native charts, plus a colour-scaled cell
+    grid for heatmaps and PNG images for treemaps and gauges (Excel files written by openpyxl cannot hold those chart
+    types). The chart figures are on a "Chart data" sheet.
+  * **Tests:** `tests/unit/test_charts.py` (parsing, fitting, every type in every format and in both report kinds)
+    and a schedule/API test. A PDF with all 13 types, built from 320 generated sessions, was checked by eye.
+  * **Not verified:** the Excel charts opened in Excel (only the dashboard layout was checked for overlaps), the
+    chart picker in a browser, a live model run.

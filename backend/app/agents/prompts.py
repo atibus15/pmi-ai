@@ -123,7 +123,7 @@ REPORT_SPEC_PROMPT = """Extract a report specification from the user's request. 
 Return JSON with: report_type (one of {types}), period_start, period_end (YYYY-MM-DD, inclusive),
 site_ids (list), device_ids (list), pods (list of 1A, 1B, 2A, 2B, 3A, 3B; empty = all Pods),
 formats (subset of pdf, xlsx, html; default pdf and xlsx), sla_target (number, default {sla}),
-title (optional), focus (optional).
+title (optional), focus (optional), {charts}
 Use report_type scentxp_sessions for ScentXP customer sessions: usage, sessions, scent releases / fire rate,
 flavour or category popularity (best / least popular flavours), customer journey / funnel, products shown,
 per Pod or per hour. The "flavour station" / "flavor station" is the ScentXP Pods, so usage of the flavour

@@ -306,7 +306,7 @@ def analyze_sessions(data: SessionData, spec: ReportSpec) -> dict[str, Any]:
     flavor_sessions = Counter(f for fl in df["fired_flavors"] for f in set(fl)) if n else Counter()
     total_releases = sum(releases.values())
     flavors = [{"flavor": k, "scent_releases": int(v), "sessions": int(flavor_sessions[k]),
-                "share_pct": _pct(v, total_releases)} for k, v in releases.most_common(25)]
+                "share_pct": _pct(v, total_releases)} for k, v in releases.most_common(100)]
     # Least released flavours (of those released at least once; never-released flavours are not in the data).
     least_flavors = [{"flavor": k, "scent_releases": int(v), "sessions": int(flavor_sessions[k]),
                       "share_pct": _pct(v, total_releases)}
@@ -335,12 +335,30 @@ def analyze_sessions(data: SessionData, spec: ReportSpec) -> dict[str, Any]:
                 "scent_releases": int(r.releases), "fired_flavors": ", ".join(dict.fromkeys(r.fired_flavors)),
             })
 
+    # Two-way tables for heatmaps and stacked charts: {"labels": columns, "series": [{"name": row, "values"}]}.
+    pod_list = spec.pods or list(PODS)
+    flavor_pods: dict[str, Any] = {"labels": [f["flavor"] for f in flavors], "series": []}
+    day_hour: dict[str, Any] = {"labels": [h["hour"] for h in hourly], "series": []}
+    pod_day: dict[str, Any] = {"labels": [d["date"][5:] for d in daily], "series": []}
+    if n:
+        per_pod = {p: Counter(f for fl in df[df["pod"] == p]["fired_flavors"] for f in fl) for p in pod_list}
+        flavor_pods["series"] = [{"name": f"Pod {p}", "values": [int(per_pod[p][f]) for f in flavor_pods["labels"]]}
+                                 for p in pod_list if per_pod[p]]
+        dh = df.groupby(["day", "hour"]).size()
+        hours = [int(str(h["hour"])[:2]) for h in hourly]
+        day_hour["series"] = [{"name": d["date"][5:], "values": [int(dh.get((d["date"], h), 0)) for h in hours]}
+                              for d in daily]
+        pdy = df.groupby(["pod", "day"]).size()
+        pod_day["series"] = [{"name": f"Pod {p}", "values": [int(pdy.get((p, d["date"]), 0)) for d in daily]}
+                             for p in pod_list if p in set(df["pod"])]
+
     if not n:
         notes.append("No sessions were recorded in the period for the selected Pods.")
     return {
         "kpis": kpis, "previous": prev_kpis, "comparison": comparison, "funnel": funnel, "pods": pod_rows,
         "daily": daily, "hourly": hourly, "flavors": flavors, "least_flavors": least_flavors, "categories": categories, "intensity": intensity,
         "pod_types": pod_types, "languages": languages, "products": products, "sessions": sessions_out,
+        "flavor_pods": flavor_pods, "day_hour": day_hour, "pod_day": pod_day,
         "formulas": FORMULAS, "timezone": data.timezone, "notes": notes,
     }
 

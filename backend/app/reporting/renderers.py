@@ -70,14 +70,21 @@ def kpi_cards(analysis: dict[str, Any]) -> list[dict[str, str]]:
 
 
 def build_context(doc: dict[str, Any], *, interactive: bool) -> dict[str, Any]:
+    from app.reporting import chart_kit as ck
+
     analysis = doc["analysis"]
     title = doc["title"]
+    wanted, notes = ck.resolve_charts(doc.get("charts") or [], "operations", analysis)
+    skip = ck.requested_keys(wanted)
     return {
         **doc,
         "title_css": re.sub(r"[^A-Za-z0-9 .,:()\-/]", "", f"{title} - {doc['period']}")[:120],
         "interactive": interactive,
         "plotly_js": plotly_js() if interactive else "",
-        "charts": plotly_charts(analysis, doc["sla_target"]) if interactive else svg_charts(analysis, doc["sla_target"]),
+        "requested_charts": [ck.plotly_html(c) if interactive else ck.svg_chart(c) for c in wanted],
+        "chart_notes": notes,
+        "charts": (plotly_charts(analysis, doc["sla_target"], skip) if interactive
+                   else svg_charts(analysis, doc["sla_target"], skip)),
         "kpi_cards": kpi_cards(analysis),
         "sites": analysis["site_table"],
         "breaches": analysis["sla_breaches"],
@@ -135,24 +142,33 @@ def _operations_dashboard(wb: Workbook, doc: dict[str, Any], daily_ws: Any, dail
     first = xs.kpi_tiles(ws, tiles, row=4)
     xs.section_title(ws, f"B{first}", "Charts")
     first += 1
+    from app.reporting import chart_kit as ck
+
+    wanted, notes = ck.resolve_charts(doc.get("charts") or [], "operations", a)
+    if wanted or notes:
+        xs.section_title(ws, f"B{first - 1}", "Requested charts")
+        first = ck.add_excel_charts(wb, ws, first, wanted, notes)
+        xs.section_title(ws, f"B{first}", "Charts")
+        first += 1
+    skip = ck.requested_keys(wanted)
     charts: list[Any] = []
-    if daily_n:
+    if daily_n and not {"daily_incidents", "daily_availability"} & skip:
         charts.append(xs.combo_chart(daily_ws, title="Incidents per day and availability", cat_col=1,
                                      bars=[(4, xs.NAVY)], line=(2, xs.TEAL), first_row=2, last_row=daily_n + 1,
                                      bar_title="Incidents", line_title="Availability %", line_format="0.00"))
-    if sites_n:
+    if sites_n and "site_availability" not in skip:
         charts.append(xs.bar_chart(sites_ws, title=f"Availability by site (%) - SLA {doc['sla_target']}%", cat_col=2,
                                    series=[(4, xs.TEAL)], first_row=2, last_row=sites_n + 1, labels=True,
                                    number_format="0.00"))
-    if sev_n:
+    if sev_n and "severity" not in skip:
         charts.append(xs.doughnut_chart(sev_ws, title="Incidents by severity", cat_col=1, val_col=2, first_row=2,
                                         last_row=sev_n + 1))
-    if codes_n:
+    if codes_n and "error_codes" not in skip:
         charts.append(xs.bar_chart(codes_ws, title="Top fault codes", cat_col=1, series=[(2, xs.NAVY)], first_row=2,
                                    last_row=min(codes_n, 10) + 1, horizontal=True, labels=True, top_down=True))
     for i, chart in enumerate(charts):
         ws.add_chart(chart, xs.chart_anchor(i, first))
-    if not charts:
+    if not charts and not wanted:
         ws[f"B{first}"] = "No data in the period: no charts to show."
 
 

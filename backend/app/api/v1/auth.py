@@ -1,6 +1,6 @@
 # --------------------------------------------------------------------------------------------
 # FILE DEFINITION  (backend/app/api/v1/auth.py)
-#   Purpose   : Auth endpoints: local login, /auth/me, dev-only demo token.
+#   Purpose   : Auth endpoints: local login, session renewal, /auth/me, dev-only demo token.
 #   Data flow : DF-1
 #   Input     : credentials / persona
 #   Output    : access tokens, identity
@@ -17,7 +17,7 @@ from sqlalchemy import select
 
 from app.api.deps import DB, EMAIL_PATTERN, CurrentUser, client_ip
 from app.core.config import get_settings
-from app.core.errors import AuthenticationError, NotFoundError
+from app.core.errors import AuthenticationError, NotFoundError, PermissionDeniedError
 from app.models import Role, User, UserSiteAccess
 from app.security.ratelimit import check_rate_limit
 from app.security.tokens import create_access_token
@@ -53,6 +53,18 @@ async def login(body: LoginIn, request: Request, db: DB) -> TokenOut:
     await audit(db, action="auth.login", resource_type="user", resource_id=user.id, actor_id=user.id, ip_address=ip)
     s = get_settings()
     return TokenOut(access_token=create_access_token(user.id), expires_in=s.access_token_ttl_seconds)
+
+
+@router.post("/auth/refresh", response_model=TokenOut)
+async def refresh(principal: CurrentUser) -> TokenOut:
+    """Renew a dashboard session: the dashboard calls this on user activity, so it ends 2 days after the last one.
+
+    Local users only: a Rails assertion (minutes) must never be exchanged for a long-lived access token.
+    """
+    if principal.auth_source != "local":
+        raise PermissionDeniedError("Only local sessions can be renewed")
+    return TokenOut(access_token=create_access_token(principal.user_id),
+                    expires_in=get_settings().access_token_ttl_seconds)
 
 
 @router.get("/auth/me")

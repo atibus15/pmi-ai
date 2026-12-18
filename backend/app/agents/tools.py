@@ -161,6 +161,10 @@ class GenerateReportArgs(BaseModel):
         default_factory=list, max_length=6, description="ScentXP session reports: Pods (1A-3B); empty = all")
     formats: list[str] = Field(default_factory=lambda: ["pdf", "xlsx"])
     title: str | None = Field(default=None, max_length=200)
+    charts: list[dict[str, Any]] = Field(
+        default_factory=list, max_length=12,
+        description="Charts the user asked for: [{type, data}], type e.g. pie, line, heatmap, gauge; data a dataset "
+                    "key from get_report_templates or null for the chart's default")
 
 
 class ReportIdArgs(BaseModel):
@@ -251,10 +255,14 @@ async def _support_document(ctx: ToolContext, args: DocumentArgs) -> dict[str, A
 
 
 async def _report_templates(ctx: ToolContext, _: NoArgs) -> dict[str, Any]:
+    from app.reporting.chart_catalog import CHART_TYPES, DATASETS
     from app.reporting.spec import REPORT_TITLES
 
+
     return {"data": [{"report_type": k.value, "title": v} for k, v in REPORT_TITLES.items()],
-            "meta": {"formats": ["pdf", "xlsx", "html"]}}
+            "meta": {"formats": ["pdf", "xlsx", "html"], "chart_types": list(CHART_TYPES),
+                     "chart_data": {k: {"report": "scentxp_sessions" if d.family == "sessions" else "operations",
+                                        "shows": d.description} for k, d in DATASETS.items()}}}
 
 
 async def _calculate_metrics(ctx: ToolContext, args: MetricsArgs) -> dict[str, Any]:
@@ -321,6 +329,7 @@ async def _generate_report(ctx: ToolContext, args: GenerateReportArgs) -> dict[s
             pods=args.pods,
             formats=args.formats,  # type: ignore[arg-type]
             title=args.title,
+            charts=args.charts,  # type: ignore[arg-type]
         )
     except (ValueError, ValidationError) as exc:
         return {"error": f"Invalid report specification: {exc}"}

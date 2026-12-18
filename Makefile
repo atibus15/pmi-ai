@@ -1,5 +1,9 @@
 # PMIJ AI - common tasks. Requires Docker with Compose v2.24+.
+# Cross-platform: Linux x86_64, macOS Apple Silicon (M1/M2/M3), Windows (Git Bash / WSL2).
 SHELL := /bin/sh
+# BuildKit must be on for --mount=type=cache and TARGETARCH injection to work.
+export DOCKER_BUILDKIT       := 1
+export COMPOSE_DOCKER_CLI_BUILD := 1
 DEV  := docker compose -f docker-compose.yml -f docker-compose.dev.yml
 PROD := docker compose -f docker-compose.yml -f docker-compose.prod.yml
 TEST := $(DEV) --profile test

@@ -101,6 +101,7 @@ Outside `/api/v1`: `POST /webhooks/line` (LINE signature required) and `GET /web
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/auth/login` | local users (admin dashboard), rate limited |
+| POST | `/auth/refresh` | renews a local user's session (2 days from now); 403 for Rails and demo users |
 | GET | `/auth/me` | identity, roles, permissions, permitted sites |
 | POST | `/auth/dev-token` | **dev only** (`ENABLE_DEV_AUTH=true` and mock services allowed) — demo personas |
 
