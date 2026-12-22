@@ -354,3 +354,109 @@ async def test_import_from_standalone_sqlite(tm: dict[str, Any], tmp_path) -> No
     assert tm["storage"].objects[(get_settings().s3_bucket_documents, f"tmsupport/media/{token}")] == b"old-line-image"
     with pytest.raises(SystemExit):
         await run(tmp_path / "tickets.db", None)
+
+
+# ------------------------------------------------------------------ Pod action buttons in the bots (2026-12-22)
+STAFF = "1002"
+
+
+async def fake_assess_restart(db: Any, req: Any, recorder: Any) -> dict[str, Any] | None:
+    return {"classification": "likely_incident", "priority": None, "confidence": 0.9,
+            "matched_issue": "Pod does not respond", "matrix_reference": "TM-POD-RESTART",
+            "customer_reply_english": "Automatic initial guidance.", "missing_information": [],
+            "first_line_actions": ["restart_pc"], "historical_matches": [],
+            "sources": [{"ref": "TM-POD-RESTART", "pod_functions": ["restart_pc"]}]}
+
+
+async def test_pod_action_buttons_in_the_bot(tm: dict[str, Any], tokens, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.config import get_settings
+    from app.core.db import session_scope
+    from app.models import AuditLog, TmAccount, TmPodAction, User
+    from app.services import pod_actions
+    from app.tmsupport import guidance
+    from app.tmsupport.store import upsert_account
+
+    calls: list[dict[str, Any]] = []
+
+    class Knx:
+        async def call_tool(self, name: str, arguments: dict[str, Any], principal: Any) -> dict[str, Any]:
+            calls.append({**arguments, "user": str(principal.user_id)})
+            return {"data": {**arguments, "status": "sent", "dry_run": False}}
+
+    monkeypatch.setattr(get_settings(), "knx_mcp_enabled", True)
+    monkeypatch.setattr(pod_actions, "get_knx_client", lambda: Knx())
+    monkeypatch.setattr(guidance, "assess_report", fake_assess_restart)
+    async with session_scope() as db:
+        support = (await db.execute(select(User).where(User.email == "t.support@pmij.test"))).scalar_one()
+        await upsert_account(db, CLIENT, "Taro Yamada", "operator")  # not bound: no Pod buttons
+        staff = await upsert_account(db, STAFF, "Support", "operator")
+        staff.app_user_id = support.id  # bound to a dashboard user with pod:control (test setup)
+    tg: FakeTelegram = tm["telegram"]
+
+    await _event(CLIENT, "Taro Yamada", text="Reboot pod 1A please")
+    guidance_text = next(t for t in texts(tg, CLIENT) if "Automatic support guidance" in t)
+    assert "Restart PC" in guidance_text and "restart_pc" not in guidance_text  # readable step, no function name
+    assert [b.data.split(":")[0] for row in keyboards(tg, CLIENT)[-1].rows for b in row] == ["recovery", "recovery"]
+    staff_kb = keyboards(tg, STAFF)[-1]
+    async with session_scope() as db:
+        action = (await db.execute(select(TmPodAction))).scalar_one()
+    assert action.bot_user_id == STAFF and action.function == "restart_pc" and action.pods == ["1A"]
+    assert staff_kb.rows == [[guidance.Button("Restart PC 1A", f"pod:{action.id}")]]
+
+    # Only the account it was sent to may press it; the press asks for confirmation; nothing is sent before.
+    await _event(CLIENT, "Taro Yamada", callback=f"pod:{action.id}:go:all", callback_id="p0")
+    assert tg.answers[-1][1] == "This action is not available." and not calls
+    await _event(STAFF, "Support", callback=f"pod:{action.id}", callback_id="p1")
+    assert "Restart PC on Pod 1A?" in texts(tg, STAFF)[-1] and not calls
+    confirm = keyboards(tg, STAFF)[-1].rows
+    assert confirm[0][0].data == f"pod:{action.id}:go:all" and confirm[-1][0].data == f"pod:{action.id}:cancel"
+    await _event(STAFF, "Support", callback=f"pod:{action.id}:cancel", callback_id="p2")
+    assert "Nothing was sent" in texts(tg, STAFF)[-1] and not calls
+    await _event(STAFF, "Support", callback=f"pod:{action.id}:go:all", callback_id="p3")
+    assert "Pod 1A: sent" in texts(tg, STAFF)[-1]
+    assert calls == [{"pod": "1A", "function": "restart_pc", "user": str(support.id)}]
+    await _event(STAFF, "Support", callback=f"pod:{action.id}:go:all", callback_id="p4")  # never resent
+    assert "already sent" in tg.answers[-1][1] and len(calls) == 1
+    async with session_scope() as db:
+        assert (await db.get(TmPodAction, action.id)).status == "sent"
+        logged = (await db.execute(select(AuditLog).where(AuditLog.action == "pod.action"))).scalars().all()
+    mine = [a for a in logged if (a.details or {}).get("tmsupport_action_id") == str(action.id)]
+    assert len(mine) == 1 and mine[0].details["channel"] == "bot" and mine[0].actor_id == support.id
+
+    # Unbinding the account (or losing pod:control) disables the button.
+    async with session_scope() as db:
+        row = await db.get(TmPodAction, action.id)
+        row.status, row.results = "available", {}
+        (await db.execute(select(TmAccount).where(TmAccount.user_id == STAFF))).scalar_one().app_user_id = None
+    await _event(STAFF, "Support", callback=f"pod:{action.id}:go:all", callback_id="p5")
+    assert tg.answers[-1][1] == "You are not allowed to run Pod actions." and len(calls) == 1
+
+
+async def test_bot_offers_rules() -> None:
+    from app.security.permissions import Principal
+    from app.services.pod_actions import bot_offers
+
+    def principal(perms: set[str]) -> Principal:
+        import uuid
+
+        return Principal(user_id=uuid.uuid4(), email="x@y", display_name="x", roles=frozenset(),
+                         permissions=frozenset(perms), site_ids=None, auth_source="local")
+
+    from app.core.config import get_settings
+
+    s = get_settings()
+    old = s.knx_mcp_enabled
+    s.knx_mcp_enabled = True
+    try:
+        ok = principal({"pod:control"})
+        assert bot_offers(step="Restart PC", documented={"restart_pc"}, pods=["1A"], principal=ok) == [("restart_pc", ["1A"])]
+        assert bot_offers(step="Restart PC", documented=set(), pods=["1A"], principal=ok) == []  # not documented
+        assert bot_offers(step="Restart PC", documented={"restart_pc"}, pods=[], principal=ok) == []  # no Pod named
+        assert bot_offers(step="Restart PC", documented={"restart_pc"}, pods=["1A"], principal=principal(set())) == []
+        # Shutdown only on the client's own request; loads only on Pods of the matching type.
+        power = "Power OFF, wait for complete shutdown, then Power ON"
+        assert bot_offers(step=power, documented={"shutdown_pc"}, pods=["1A"], principal=ok) == []
+        assert bot_offers(step="Load aromatic", documented={"load_aromatic"}, pods=["1A", "3A"],
+                          principal=ok) == [("load_aromatic", ["3A"])]
+    finally:
+        s.knx_mcp_enabled = old

@@ -31,8 +31,10 @@ from app.ai.gateway import build_llm_client, structured
 from app.ai.types import LLMMessage, UsageRecorder
 from app.core.logging import get_logger
 from app.security.sanitization import sanitize_user_input, to_untrusted_json, wrap_untrusted
+from app.services.pod_actions import ACTIONS as _POD_ACTIONS
 
 log = get_logger(__name__)
+POD_FUNCTIONS = tuple(_POD_ACTIONS)
 
 Classification = Literal["incident", "likely_incident", "not_incident", "known_issue", "needs_information", "how_to"]
 MAX_ITEMS = 6
@@ -98,8 +100,11 @@ def _finalize(a: IncidentAssessment, report: str, evidence: list[dict[str, Any]]
     data["missing_information"] = [str(x).strip() for x in data["missing_information"] if str(x).strip()][:MAX_ITEMS]
     data["first_line_actions"] = [str(x).strip() for x in data["first_line_actions"] if str(x).strip()][:MAX_ITEMS]
     data["historical_matches"] = [h.model_dump() for h in history[:2]]
-    data["sources"] = [{k: e[k] for k in ("ref", "issue_key", "issue_title", "document_title", "filename", "version",
-                                          "section")} for e in evidence]
+    # ``pod_functions``: the KNX functions a source documents (Pod action buttons in the bots need one).
+    data["sources"] = [{**{k: e[k] for k in ("ref", "issue_key", "issue_title", "document_title", "filename",
+                                             "version", "section")},
+                        "pod_functions": [f for f in POD_FUNCTIONS if re.search(rf"\b{f}\b", e.get("content") or "")]}
+                       for e in evidence]
     return data
 
 

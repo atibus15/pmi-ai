@@ -30,13 +30,24 @@
     action button (and confirmed it, for every function except volume); never register it with the agent tool registry or let the LLM call it; keep the Pod and
     function allowlists closed, the `pod:control` permission, the separate service token and assertion
     audience (`pmij-knx-mcp`), the cooldown, no retries and the audit logging. Do not add other write tools.
+  * **Pod action buttons in the LINE/Telegram bots (approved by the project owner, 2026-12-22).** Under a recovery
+    step the bots may show the same KNX function buttons, decided deterministically by
+    `pod_actions.bot_offers` (KNX enabled, the ticket names the Pods, the step names the function, a cited
+    source documents it; shutdown only on the client's own request; load_* by Pod type). Only to a bot account
+    bound (via `/link`) to an active dashboard user with `pod:control`; a button (`tmsupport_pod_actions`) belongs
+    to that one account and dashboard user, and pressing it re-checks the binding, the user, the permission and
+    that the ticket is open. Every function except volume asks for confirmation in the chat; several Pods get
+    "All" or "Only <Pod>" (narrowing only); buttons expire after `BOT_ACTION_TTL` (60 min). Execution only through
+    `pod_actions.execute_bot_action` (same `KnxMcpClient`, cooldown, no retries, audit per Pod). Never let the
+    LLM or unbound accounts trigger them; `app/tmsupport/pod_buttons.py` is the only bot code that may.
 * **tmsupport (LINE/Telegram support tickets)** lives in the backend (`app/tmsupport/`, tables `tmsupport_*`,
   dashboard page "Support desk", permissions `tmsupport:view|reply|manage`), off unless `TMSUPPORT_ENABLED`; all
   settings come from the root `.env` (`TMSUPPORT_*`). Telegram is long-polled and the outbox delivered by the api
   process holding the Redis lock `tmsupport:leader`; LINE calls `POST /webhooks/line`, which must keep verifying
   `X-Line-Signature`. Automatic guidance comes only from `app.services.tmsupport.assess_report` (relevance-gated:
   no relevant chunk and no verified precedent → no guidance) and is always labelled automatic; never give the
-  bots CMS tools, reports or Pod actions, and never let the LLM answer clients outside that path. Translation
+  bots CMS tools or reports, nor Pod actions beyond the approved bot buttons above, and never let the LLM answer
+  clients outside that path. Translation
   (OpenAI direct) must stay a faithful conversion. LINE media URLs (`/webhooks/line/media/<token>`) resolve only
   stored attachment tokens. Bot accounts bound to a dashboard user (`app_user_id`, only via a one-time
   `/link` code proving both sides) act with that user's `tmsupport:*` permissions and lose access when the user
@@ -58,7 +69,7 @@
 | `backend/app/mcp/client.py` | MCP 2.x client (`mcp.Client` + `streamable_http_client`) |
 | `backend/app/reporting/` | spec, collector (via MCP), analytics (Pandas), charts, renderers, service |
 | `backend/app/api/` | REST + SSE routers; `deps.py` for auth/permissions |
-| `backend/migrations/` | Alembic; `0001_initial` includes per-dimension HNSW partial indexes; `0002_tmsupport` support tickets |
+| `backend/migrations/` | Alembic; `0001_initial` includes per-dimension HNSW partial indexes; `0002_tmsupport` support tickets; `0004_tmsupport_pod_actions` bot Pod buttons |
 | `mcp-server/pmij_mcp/` | `MCPServer` tools, config/allowlist, adapter, auth |
 | `mcp-server/pmij_mcp/knx_server.py` | KNX control MCP (Pod actions; scoped exception above) |
 | `backend/app/services/tmsupport.py` | Incident guidance for support tickets (RAG + structured LLM + post-checks) |
@@ -66,6 +77,7 @@
 | `backend/app/api/v1/tmsupport.py` | Support desk API (dashboard `SupportDesk.tsx`) |
 | `tmsupport/` | Legacy standalone bot, reference only (git-ignored) |
 | `backend/app/services/pod_actions.py` | When to offer Pod action buttons; executes confirmed actions |
+| `backend/app/tmsupport/pod_buttons.py` | Pod action buttons in the LINE/Telegram bots (bound `pod:control` accounts) |
 | `mcp-server/config/cms_mapping.yaml` | **Edit this** when the real CMS API spec arrives |
 | `chat-widget/src/` | Web Component; `markdown.ts` is the escape-first sanitizer |
 | `admin-frontend/src/pages/` | Dashboard pages |

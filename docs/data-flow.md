@@ -352,6 +352,12 @@ flowchart LR
     LN -- "GET /webhooks/line/media/&lt;token&gt;" --> S3
 ```
 
+**Pod action buttons in the bots (2026-12-22).** When a recovery step names a KNX function that a cited source
+documents and the ticket names the Pods, `tmsupport/pod_buttons.py` adds a button for each recipient whose bot account is
+bound to an active dashboard user with `pod:control` (row in `tmsupport_pod_actions`). Press → confirmation in
+the chat (not for volume) → `services/pod_actions.execute_bot_action` → `KnxMcpClient` → KNX MCP (same cooldown,
+allowlists, no retries, one `pod.action` audit row per Pod, `channel: bot`). Unbound accounts never get them.
+
 ---
 
 ## Where each flow lives in the code
@@ -368,7 +374,7 @@ flowchart LR
 | DF-7 | `workers/celery_app.py` → `workers/tasks.py` → `workers/scheduling.py` |
 | DF-8 | `admin-frontend/src/pages/*` → `api/v1/admin.py` → `api/internal.py` → `pmij_mcp/cms_config.py` |
 | DF-9 | `core/logging.py`, `core/metrics.py`, `services/usage.py`, `services/audit.py`, `api/health.py`, `infrastructure/monitoring/*` |
-| DF-10 | `tmsupport/telegram.py` / `tmsupport/line.py` → `tmsupport/bot.py` → `tmsupport/translation.py`, `tmsupport/media.py` → `tmsupport/actions.py` → `tmsupport/guidance.py` → `services/tmsupport.py` → `tmsupport/delivery.py`; `api/v1/tmsupport.py` ← `admin-frontend/src/pages/SupportDesk.tsx`; `tmsupport/runtime.py` (lifespan) |
+| DF-10 | `tmsupport/telegram.py` / `tmsupport/line.py` → `tmsupport/bot.py` → `tmsupport/translation.py`, `tmsupport/media.py` → `tmsupport/actions.py` → `tmsupport/guidance.py` → `services/tmsupport.py` → `tmsupport/pod_buttons.py` → `services/pod_actions.py` → `tmsupport/delivery.py`; `api/v1/tmsupport.py` ← `admin-frontend/src/pages/SupportDesk.tsx`; `tmsupport/runtime.py` (lifespan) |
 
 To refresh the per-file headers after adding or moving files, edit the mapping in
 `scripts/file_definitions.py` and run `python scripts/file_definitions.py`.

@@ -6,7 +6,8 @@
 #   Data flow : DF-2 (suggestion after the answer), DF-3 (execution)
 #   Input     : answer text, cited sources, conversation text / attachment id + Principal
 #   Output    : pod_action attachments / execution result
-#   Used by   : services/chat.py, api/v1/pod_actions.py
+#               Also the Pod action buttons in the LINE/Telegram bots (tmsupport, approved 2026-12-22).
+#   Used by   : services/chat.py, api/v1/pod_actions.py, tmsupport/pod_buttons.py
 #   See docs/data-flow.md for the diagrams of each flow.
 # --------------------------------------------------------------------------------------------
 """Pod actions offered as buttons under assistant answers.
@@ -23,13 +24,17 @@ Safety model:
   the request body may only narrow the stored Pods to the ticked subset.
 * The KNX MCP service re-checks the permission, allowlists and a per-Pod cooldown; every execution is
   audit logged.
+* LINE/Telegram (project owner, 2026-12-22): the same functions as buttons under the bot's recovery step, only
+  for a bot account bound to an active dashboard user with ``pod:control`` (``bot_offers``), and executed only by
+  that account after it pressed and confirmed the button (``execute_bot_action``). Same allowlists, permission,
+  cooldown, no retries and audit logging; the button expires after ``BOT_ACTION_TTL``.
 """
 
 from __future__ import annotations
 
 import re
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -39,7 +44,7 @@ from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError
 from app.core.logging import get_logger
 from app.mcp.client import McpToolError, get_knx_client
-from app.models import Message, MessageAttachment
+from app.models import Message, MessageAttachment, TmPodAction
 from app.security.permissions import P, Principal
 from app.security.ratelimit import check_rate_limit
 from app.services.audit import audit
@@ -352,7 +357,7 @@ def _failure(exc: McpToolError) -> tuple[str, str]:
     return code, _FAILURE_TEXT[code]
 
 
-async def _send(db: AsyncSession, principal: Principal, att: MessageAttachment, pod: str, function: str,
+async def _send(db: AsyncSession, principal: Principal, ref: dict[str, str], pod: str, function: str,
                 ip: str | None) -> dict[str, Any]:
     """Send one function to one Pod (no retries) and audit it. Returns that Pod's result."""
     now = datetime.now(UTC).isoformat()
@@ -369,8 +374,8 @@ async def _send(db: AsyncSession, principal: Principal, att: MessageAttachment, 
         out = {"status": "failed", "executed_at": now, "error": text, "error_code": code, "message": None}
     await audit(db, action="pod.action", resource_type="pod", resource_id=pod, actor_id=principal.user_id,
                 outcome="failure" if out["status"] == "failed" else "success",
-                details={"function": function, "attachment_id": str(att.id), "message_id": str(att.message_id),
-                         "status": out["status"], "error_code": out["error_code"]}, ip_address=ip)
+                details={"function": function, **ref, "status": out["status"], "error_code": out["error_code"]},
+                ip_address=ip)
     return out
 
 
@@ -404,16 +409,29 @@ async def execute(db: AsyncSession, principal: Principal, attachment_id: uuid.UU
         raise ConflictError("This action was already sent. Ask the assistant again to get a new action.")
     await check_rate_limit(f"pod_action:{principal.user_id}", get_settings().pod_action_rate_limit_per_minute)
 
-    meta.update(await _send(db, principal, att, pod, function, ip), executed_by=str(principal.user_id))
+    meta.update(await _send(db, principal, _att_ref(att), pod, function, ip), executed_by=str(principal.user_id))
     att.meta = meta  # reassign: JSONB change tracking
     await db.flush()
     return att
+
+
+def _att_ref(att: MessageAttachment) -> dict[str, str]:
+    return {"attachment_id": str(att.id), "message_id": str(att.message_id)}
 
 
 async def _execute_multi(db: AsyncSession, principal: Principal, att: MessageAttachment, meta: dict[str, Any],
                          function: str, stored: list[str], repeatable: bool, pods: list[str] | None,
                          ip: str | None) -> MessageAttachment:
     """One button for several Pods: send to the ticked Pods (a subset of the stored ones), in Pod order."""
+    att.meta = await _run_pods(db, principal, _att_ref(att), meta, function, stored, repeatable, pods, ip)
+    await db.flush()
+    return att
+
+
+async def _run_pods(db: AsyncSession, principal: Principal, ref: dict[str, str], meta: dict[str, Any],
+                    function: str, stored: list[str], repeatable: bool, pods: list[str] | None,
+                    ip: str | None) -> dict[str, Any]:
+    """Send ``function`` to the chosen Pods (a subset of ``stored``), in Pod order. Returns the updated meta."""
     if pods is not None and (not pods or any(p not in stored for p in pods)):
         raise ConflictError("Choose Pods offered by this action.")
     chosen = [p for p in stored if pods is None or p in pods]
@@ -424,7 +442,7 @@ async def _execute_multi(db: AsyncSession, principal: Principal, att: MessageAtt
         raise ConflictError("This action was already sent to the chosen Pods. Ask the assistant again to get a new action.")
     await check_rate_limit(f"pod_action:{principal.user_id}", get_settings().pod_action_rate_limit_per_minute)
     for pod in chosen:  # sequential, no retries; each Pod is audited on its own
-        results[pod] = await _send(db, principal, att, pod, function, ip)
+        results[pod] = await _send(db, principal, ref, pod, function, ip)
     run = [results[p] for p in chosen]
     done = {p for p, r in results.items() if r.get("status") in {"sent", "dry_run"}}
     failed = [r for r in run if r["status"] == "failed"]
@@ -442,9 +460,58 @@ async def _execute_multi(db: AsyncSession, principal: Principal, att: MessageAtt
     generic = {**_FAILURE_TEXT, "rate_limited": "Sent too recently; wait before retrying."}
     errors = [f"{pods_label(ps)}: {generic.get(code, _FAILURE_TEXT['knx_error'])}" for code, ps in by_code.items()]
     dry = next((r["message"] for r in run if r.get("message")), None)
+    meta = dict(meta)  # a new dict: JSONB change tracking
     meta.update(results=results, status=status, executed_at=run[-1]["executed_at"], executed_by=str(principal.user_id),
                 error="; ".join(errors) or None, error_code=failed[0]["error_code"] if failed else None,
                 message=dry if status in {"dry_run", "partial"} else None)
-    att.meta = meta  # reassign: JSONB change tracking
+    return meta
+
+
+# ---------------------------------------------------------------------------- LINE/Telegram bots
+# A bot button may be pressed only this long after it was sent (a stale restart button in a chat is a risk).
+BOT_ACTION_TTL = timedelta(minutes=60)
+
+
+def bot_offers(*, step: str, documented: set[str], pods: list[str] | str | None, principal: Principal,
+               request: str = "", earlier: list[str] | None = None) -> list[tuple[str, list[str]]]:
+    """(function, Pods) buttons for one recovery step in the bots. Deterministic, like ``suggest_actions``.
+
+    Offered only when KNX is enabled, ``principal`` (the dashboard user bound to the bot account) holds
+    ``pod:control``, the ticket names Pods, the step names the function, and a cited knowledge source documents
+    it (``documented``). Shutdown only when the client's own message asks for it; a requested load hides the others.
+    """
+    pods = _norm(pods)
+    if not enabled_for(principal) or not pods:
+        return []
+    loads = requested_loads(request, earlier)
+    out = []
+    for function, spec in ACTIONS.items():
+        fpods = pods_for(function, pods)
+        if (function in documented and fpods
+                and (not loads or not function.startswith("load_") or function in loads)
+                and (not spec.get("request_re") or re.search(spec["request_re"], request or "", re.IGNORECASE))
+                and (re.search(spec["answer_re"], step or "", re.IGNORECASE) or re.search(rf"\b{function}\b", step or ""))):
+            out.append((function, fpods))
+    return out
+
+
+async def execute_bot_action(db: AsyncSession, principal: Principal, row: TmPodAction, *, bot_user_id: str,
+                             pods: list[str] | None = None) -> TmPodAction:
+    """Run a pressed (and, except volume, confirmed) bot button. The caller checked the account binding."""
+    if not get_settings().knx_mcp_enabled:
+        raise NotFoundError("Pod actions are not enabled")
+    principal.require(P.POD_CONTROL)
+    if row.bot_user_id != bot_user_id or row.app_user_id != principal.user_id:
+        raise NotFoundError("Action not found")
+    function, stored = row.function, list(row.pods or [])
+    if function not in ACTIONS or not stored or _norm(stored) != stored or pods_for(function, stored) != stored:
+        raise NotFoundError("Action not found")
+    if row.created_at < datetime.now(UTC) - BOT_ACTION_TTL:
+        raise ConflictError("This button has expired. Ask in the ticket again or use the dashboard.")
+    ref = {"tmsupport_action_id": str(row.id), "tmsupport_ticket_id": str(row.ticket_id), "channel": "bot"}
+    meta = await _run_pods(db, principal, ref, {"pods": stored, "results": dict(row.results or {})}, function, stored,
+                           bool(ACTIONS[function].get("repeatable")), pods, None)
+    row.results, row.status, row.error = meta["results"], meta["status"], meta["error"]
+    row.executed_at = datetime.now(UTC)
     await db.flush()
-    return att
+    return row

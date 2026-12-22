@@ -621,3 +621,28 @@ partially verified · ⬜ not done.
     and a schedule/API test. A PDF with all 13 types, built from 320 generated sessions, was checked by eye.
   * **Not verified:** the Excel charts opened in Excel (only the dashboard layout was checked for overlaps), the
     chart picker in a browser, a live model run.
+* 2026-12-22: Pod action buttons in the LINE/Telegram bots (approved by the project owner; AGENTS.md updated).
+  * **When:** under a recovery step (first guidance message and each next step), if KNX is enabled, the ticket
+    names the Pods, the step names the function, and a cited source documents it. Assessment sources now record
+    `pod_functions`. Shutdown is offered only when the client asks for it, and load_* follows the Pod type
+    (`pod_actions.bot_offers`). Only recipients whose bot account is bound to an active dashboard user with
+    `pod:control` get the button; unbound accounts (most clients) see only Yes/No.
+  * **Press:** a confirmation message (Confirm / Cancel; "All N Pods" / "Only <Pod>" for several Pods; none for
+    volume), then `pod_actions.execute_bot_action`. It re-checks the binding, the user, `pod:control`, the owner of
+    the button, that the ticket is open and the 60-minute expiry. The send loop (`_run_pods`) is shared with the
+    dashboard path: no retries, one `pod.action` audit row per Pod with `channel: bot` and `tmsupport_action_id`.
+    New table `tmsupport_pod_actions` (migration `0004_tmsupport_pod_actions`).
+  * **Readable steps:** recovery steps no longer show KNX function names ("restart_pc" becomes "Restart PC").
+  * **Tests:**
+    * New `test_pod_action_buttons_in_the_bot` (an unbound client gets no button, the bound staff account gets
+      one, other accounts cannot press it, confirm/cancel, sent once, audited, unbinding disables it) and
+      `test_bot_offers_rules` both pass.
+    * Full backend run: 269 passed, 1 skipped, 3 failed, 7 errors. These were already failing before this change:
+      `test_health_endpoints`, plus `test_rag_parsing` and the 7 errors (they need the missing
+      `knowledge/samples`), and `test_action_note_lists_the_buttons_that_can_appear` (it expects "never ask the
+      user to confirm…" in lowercase, but the prompt says "Never…").
+    * Ruff and mypy are clean. `alembic check` shows only the known hand-written HNSW/trigram indexes.
+    * Deployed with `make up`; the dev database is at `0004`.
+  * **Not verified:** a real press in Telegram or LINE against the KNX API. On the dev stack only Telegram
+    6553790222 (admin@pmij.local) is bound with `pod:control`. Ticket #1 was assessed before this change, so it
+    keeps its raw `restart_pc` step and has no buttons.

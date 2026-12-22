@@ -83,6 +83,8 @@ Translation/transcription: `OPENAI_API_KEY`, `TMSUPPORT_TRANSLATION_MODEL`
 holding the Redis lock `tmsupport:leader` polls; stop any other bot using the same token. Bot admins from `.env`
 are always admins; other bot accounts are managed in **Support desk → Accounts & requests**. Import the old
 standalone bot's data once with `python -m app.tmsupport.import_sqlite <tickets.db> --media-dir <media>`.
+Pod action buttons in the bots need `KNX_MCP_ENABLED` (the `knx` profile) and a bot account bound with `/link` to a
+dashboard user whose role has `pod:control` (admin, support); a button expires after 60 minutes.
 
 ## Runtime settings (Admin → Settings)
 

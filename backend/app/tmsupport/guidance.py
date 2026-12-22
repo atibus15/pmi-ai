@@ -28,8 +28,10 @@ from app.models import TmAssessment, TmMessage, TmResolution, TmTicket
 from app.services.audit import audit
 from app.services.tmsupport import AssessRequest, HistoricalResolution, assess_report
 from app.services.usage import persist_usage
+from app.tmsupport import pod_buttons
 from app.tmsupport.delivery import notify
 from app.tmsupport.platforms import Button, Keyboard
+from app.tmsupport.pod_buttons import readable_step
 from app.tmsupport.store import add_message, now, ticket_header, ticket_recipients
 from app.tmsupport.translation import translate_for_target
 
@@ -152,12 +154,13 @@ def recovery_steps(actions: list[str]) -> list[str]:
     steps: list[str] = []
     for action in actions:
         steps.extend(p.strip() for p in re.split(r";\s*|(?<=[.!?])\s+(?=[A-Z])", str(action).strip()) if p.strip())
-    return [s for s in steps if not _EVIDENCE_REQUEST.search(s)]
+    return [readable_step(s) for s in steps if not _EVIDENCE_REQUEST.search(s)]
 
 
-def recovery_keyboard(assessment_id: int) -> Keyboard:
-    return Keyboard([[Button("Yes, resolved / 解決した", f"recovery:yes:{assessment_id}"),
-                      Button("No, continue / 未解決", f"recovery:no:{assessment_id}")]])
+def recovery_keyboard(assessment_id: int, pod_rows: list[list[Button]] | None = None) -> Keyboard:
+    """Yes/No for the recovery step, after any Pod action buttons for that step (see tmsupport/pod_buttons.py)."""
+    return Keyboard([*(pod_rows or []), [Button("Yes, resolved / 解決した", f"recovery:yes:{assessment_id}"),
+                                         Button("No, continue / 未解決", f"recovery:no:{assessment_id}")]])
 
 
 def bilingual(header: str, english: str, japanese: str) -> str:
@@ -226,13 +229,22 @@ async def _run_guidance(ticket_id: int, source_message_id: int, english_report: 
         db.add(row)
         await add_message(db, ticket, sender_id="assistant", sender_role="assistant", original=english,
                           translated=japanese, sender_name="Support Assistant")
+        await db.flush()
         client_text = bilingual(await ticket_header(db, ticket_id), english, japanese)
         staff_text = f"{await ticket_header(db, ticket_id, True)}\n\n{english}"
         recipients = await ticket_recipients(db, ticket)
         client_id, assessment_id = ticket.client_id, row.id
-    await notify(client_id, client_text, recovery_keyboard(assessment_id) if actions else None)
+        # Pod action buttons only for recipients bound to a dashboard user with pod:control (often nobody).
+        pod_rows: dict[str, list[list[Button]]] = {}
+        if actions:
+            for uid in [client_id, *recipients]:
+                if uid and uid not in pod_rows:
+                    pod_rows[uid] = await pod_buttons.offer(db, recipient_id=uid, ticket=ticket, assessment=row,
+                                                            step=actions[0])
+    await notify(client_id, client_text,
+                 recovery_keyboard(assessment_id, pod_rows.get(client_id)) if actions else None)
     for staff_id in recipients:
-        await notify(staff_id, staff_text)
+        await notify(staff_id, staff_text, Keyboard(pod_rows[staff_id]) if pod_rows.get(staff_id) else None)
 
 
 async def recovery_step(db: AsyncSession, assessment: TmAssessment, decision: str) -> tuple[str, bool]:

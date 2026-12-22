@@ -163,6 +163,30 @@ class TmAssessment(Base):
     created_at: Mapped[datetime] = _created()
 
 
+
+class TmPodAction(Base):
+    """A Pod action button sent in Telegram/LINE (approved 2026-12-22, see AGENTS.md).
+
+    Offered only to one bot account bound to an active dashboard user with ``pod:control``; only that account may
+    press it, and only while the binding to the same dashboard user still holds. Executed through
+    ``app.services.pod_actions`` (never by the LLM).
+    """
+
+    __tablename__ = "tmsupport_pod_actions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ticket_id: Mapped[int] = mapped_column(Integer, ForeignKey("tmsupport_tickets.id", ondelete="CASCADE"), index=True)
+    assessment_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("tmsupport_assessments.id", ondelete="SET NULL"))
+    bot_user_id: Mapped[str] = mapped_column(String(64))
+    app_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"))
+    function: Mapped[str] = mapped_column(String(32))
+    pods: Mapped[list] = mapped_column(JSONB, default=list)
+    status: Mapped[str] = mapped_column(String(16), default="available")  # available|sent|dry_run|partial|failed
+    results: Mapped[dict] = mapped_column(JSONB, default=dict)
+    error: Mapped[str | None] = mapped_column(Text)
+    executed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+
 class TmResolution(Timestamps, Base):
     """Vendor-verified resolution of a closed ticket: a precedent for future automatic guidance."""
 

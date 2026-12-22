@@ -27,7 +27,7 @@ from app.core.logging import get_logger
 from app.models import TmAccount, TmAssessment, TmAttachment, TmChatState, TmMessage, TmRegistration, TmTicket
 from app.security.ratelimit import check_rate_limit
 from app.services.audit import audit
-from app.tmsupport import actions, linking, media
+from app.tmsupport import actions, linking, media, pod_buttons
 from app.tmsupport.actions import Actor, Deferred
 from app.tmsupport.delivery import (
     ADMIN_ADD,
@@ -891,7 +891,7 @@ async def route_content(chat: Chat, text: str) -> None:
 # ------------------------------------------------------------------ buttons
 CALLBACK = re.compile(r"^(?:ticket:(?P<ticket>\d+)|tickets:page:(?P<page>\d+)|recovery:(?P<decision>yes|no):(?P<aid>\d+)"
                       r"|registration:(?P<reg>approve|reject):(?P<rid>\d+)(?::(?P<role>operator|specialist|operator_admin))?"
-                      r"|admin:(?P<admin>assign|specialists|add|operators))$")
+                      r"|admin:(?P<admin>assign|specialists|add|operators)|" + pod_buttons.CALLBACK_RE + r")$")
 
 
 async def on_callback(chat: Chat, data: str) -> None:
@@ -907,6 +907,8 @@ async def on_callback(chat: Chat, data: str) -> None:
         await list_tickets(chat, int(m["page"]))
     elif m["decision"]:
         await recovery_callback(chat, m["decision"], int(m["aid"]))
+    elif m["pod_id"]:
+        await pod_buttons.on_press(chat, int(m["pod_id"]), m["pod_op"], m["pod_sel"])
     elif m["reg"]:
         if m["reg"] == "approve" and not m["role"]:
             await chat.answer("Invalid registration action.", alert=True)
@@ -930,8 +932,10 @@ async def recovery_callback(chat: Chat, decision: str, assessment_id: int) -> No
     japanese = await translate_for_target(english, "Japanese")
     await store_message(chat.db, ticket, sender_id="assistant", sender_role="assistant", original=english,
                         translated=japanese, sender_name="Support Assistant")
+    pod_rows = (await pod_buttons.offer(chat.db, recipient_id=chat.user_id, ticket=ticket, assessment=row,
+                                        step=row.actions[row.current_step]) if ask_again else [])
     await chat.reply(bilingual(await ticket_header(chat.db, ticket.id), english, japanese),
-                     recovery_keyboard(assessment_id) if ask_again else None)
+                     recovery_keyboard(assessment_id, pod_rows) if ask_again else None)
 
 
 async def admin_callback(chat: Chat, action: str) -> None:
